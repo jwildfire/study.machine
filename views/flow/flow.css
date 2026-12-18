@@ -86,11 +86,35 @@
   outline: none;
 }
 
-.sm-flow-target:focus-visible .sm-flow-hit,
-.sm-flow-target:hover .sm-flow-hit {
+/* the keyboard's focus gets an outline; the pointer only a faint wash */
+.sm-flow-target:focus-visible .sm-flow-hit {
   fill: rgba(246, 243, 234, 0.05);
-  stroke: #ffe36b;
+  stroke: #c9ced6;
   stroke-width: 1;
+}
+
+.sm-flow-target:hover .sm-flow-hit {
+  fill: rgba(246, 243, 234, 0.04);
+}
+
+.sm-flow-node:hover .sm-flow-dot,
+.sm-flow-node.sm-flow-hot .sm-flow-dot {
+  fill: #3a3f48;
+  stroke: #f6f3ea;
+}
+
+.sm-flow-place.sm-flow-hot .sm-flow-notch {
+  stroke: #f6f3ea;
+  stroke-width: 2;
+}
+
+.sm-flow-visits.sm-flow-hot .sm-flow-bracket {
+  stroke: #c9ced6;
+}
+
+.sm-flow-table:hover .sm-flow-well,
+.sm-flow-table.sm-flow-hot .sm-flow-well {
+  fill: #343a44;
 }
 
 .sm-flow-dot {
@@ -175,12 +199,12 @@
 }
 
 .sm-flow-now {
-  stroke: #ffe14d;
+  stroke: #f6f3ea;
   stroke-width: 1.2;
 }
 
 .sm-flow-now-dot {
-  fill: #ffe14d;
+  fill: #f6f3ea;
 }
 
 /* participants, marks and ghosts */
@@ -249,7 +273,7 @@
   position: absolute;
   z-index: 2;
   max-width: 340px;
-  max-height: 576px;
+  max-height: 584px;
   overflow: hidden;
   padding: 6px 8px;
   font: 400 12px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
@@ -271,7 +295,7 @@
 }
 
 .sm-flow-card-pinned {
-  border-color: #ffe36b;
+  border-color: #c9ced6;
 }
 
 .sm-flow-card-title {

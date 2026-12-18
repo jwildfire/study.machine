@@ -49,7 +49,7 @@ export const NODE_TEXT = Object.freeze({
   change: 'Changes made to forms already entered.',
   query: 'Questions raised on entered forms.',
   tend: 'The end of study treatment for a participant.',
-  send: "The end of the study for a participant. Participants who withdraw consent are recorded here too.",
+  send: "The end of the study for a participant. Other events at a participant's end of study, such as a withdrawal of consent, are recorded here too.",
   death: 'Deaths recorded during the study.',
 });
 
@@ -68,7 +68,13 @@ function list(values) {
   return a.length ? a.join(', ') : 'none';
 }
 
-/** The name people read for a disposition block. */
+/**
+ * The name people read for a disposition block.
+ *
+ * @param {string} outcome  The block's outcome (`ongoing` for those on study at the close).
+ * @param {(s: string) => string} name  A status's name, such as `statusName` with a palette.
+ * @returns {string}
+ */
 export function blockName(outcome, name) {
   return outcome === 'ongoing' ? 'On study at the close' : name(outcome);
 }

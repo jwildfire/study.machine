@@ -201,7 +201,9 @@ reads only the study object and `createReplay(study)`.
   Visit columns count each participant's own visits on or after their enrollment day, in order
   (earlier visits are screening visits): a participant with three such visits rests in "Visit 3".
   There are as many columns as the most visits anyone has (7 for datasim), at most 8; past that
-  the last column is "Visit 8+". A participant with no visit since enrollment rests in enrollment.
+  the last column is "Visit 8+". A column takes the data's own name for its visits when one name
+  covers at least nine in ten of them (datasim's sixth and seventh are "End of Treatment" and
+  "Follow-up"), else "Visit k". A participant with no visit since enrollment rests in enrollment.
   From the day their outcome is final (`endDay`), they rest in the disposition block of their
   outcome: screen failure, completed, withdrew, died; on the last day, everyone still on study
   rests in "On study at the close". Grids are sized for the most participants a place ever holds.
@@ -210,7 +212,9 @@ reads only the study object and `createReplay(study)`.
   deviations `deviation` and `pd`; data entry, data changes and queries `entry`, `datachg` and
   `query` (and their lane names); then `treatment_end`, `study_end` and `death`.
 - Rows in each raw table: one bar per table (23 for datasim), labeled by its name without `Raw_`,
-  shortened past 11 characters, on two rows when one does not fit. Bars rise linearly against the
+  on one row when every name fits, else on two rows, each name cut with a dot to the room two rows
+  give it. When the bars are too narrow for their counts (about 40 tables or more), the counts
+  under them are left out and the cards give them. Bars rise linearly against the
   largest table, and stand in the order of the place or node that writes most of their rows.
   Thin links join each writer to its tables. Where rows start from, by event type: screening for
   `participant`, `screening`, `ie`, `baseline` and visits before the enrollment day; enrollment
@@ -228,10 +232,15 @@ reads only the study object and `createReplay(study)`.
   across writers and tables; bar counts and cards count the rows that have landed. The frames stop
   when nothing moves.
 - `follow` fades everyone else, draws the participant's path through the places they have
-  reached, dashed lines to the nodes of their real events, and their share of each bar.
+  reached, rings every node their real events reached, draws dashed lines to the treatment end,
+  study end and death nodes among them, and shows their share of each bar in yellow, with a key
+  beside the bars' heading.
 - Clicking a circle sends `participant` and a bar `table`. Places, the visit columns, disposition
   blocks and nodes show a card only. Nodes, bars, places and blocks are in the tab order (Enter or
-  Space presses them); hover and focus show cards; Escape closes a pinned card.
+  Space presses them); hover and focus show cards and light the links of the thing, with the
+  writers and bars at their ends; Escape, a click elsewhere or a second press closes a pinned card.
+- Cards open clear of the links they light: a node's above the node, a bar's beside the bar on the
+  side away from its writers, a place's or a block's from the top of the stage beside it.
 - A bar's card shows the table's real columns, the latest row it holds by the day, its count, and
   how many of its rows belong to the followed participant. A visit column's card lists the visit
   names the data gives those visits.

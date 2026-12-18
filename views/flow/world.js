@@ -182,6 +182,22 @@ export const TYPE_NODE = Object.freeze({
 export const GHOST_NODES = Object.freeze(new Set(['lab', 'ae', 'pd', 'tend', 'send', 'death']));
 
 /**
+ * The nodes a followed participant's route draws a dashed spur to: the ones
+ * on the way out of the study. Every other node their events reached gets a
+ * ring only.
+ * @type {ReadonlySet<string>}
+ */
+export const SPUR_NODES = Object.freeze(new Set(['tend', 'send', 'death']));
+
+/**
+ * The hover and click card's size and spacing on the stage, in pixels (the
+ * card sits in the stage's 960 x 600 box): its widest, the gap it keeps from
+ * what it describes, and the margin it keeps from the stage's edges.
+ * @type {Readonly<{width: number, gap: number, margin: number}>}
+ */
+export const CARD = Object.freeze({ width: 340, gap: 6, margin: 8 });
+
+/**
  * Columns a visit table may name each visit by. The first one a visit's rows
  * have gives the names a visit column's card lists, as the data has them.
  * @type {ReadonlyArray<string>}
@@ -772,6 +788,23 @@ export function buildWorld(study) {
     return s ? s.anchor[0] : FIG.width;
   };
   const ordered = tableOrder(tableNames, writerX);
+  // the row-weighted middle of a table's writers, so its card opens on the other side
+  const writersMid = (name) => {
+    let sum = 0;
+    let rows = 0;
+    for (const [src, k] of writerRows.get(name) || []) {
+      const s = sources.get(src);
+      if (!s) continue;
+      sum += s.anchor[0] * k;
+      rows += k;
+    }
+    return rows > 0 ? sum / rows : FIG.width / 2;
+  };
+  // the leftmost and rightmost of a table's writers
+  const writersSpan = (name) => {
+    const xs = Array.from((writerRows.get(name) || new Map()).keys(), (src) => sources.get(src)?.anchor[0]).filter((x) => x != null);
+    return xs.length ? [Math.min(...xs), Math.max(...xs)] : null;
+  };
   const n = ordered.length;
   const pitchB = n ? Math.min(60, (FIG.width - 16) / n) : 0;
   const barW = Math.max(4, Math.min(24, pitchB - 12));
@@ -781,7 +814,10 @@ export function buildWorld(study) {
   const names = ordered.map((t) => (oneRow ? barLabel(t) : barLabel(t, Math.floor((2 * pitchB - 6) / (TEXT.bar * 0.6)))));
   // counts only when the largest fits its bar's width; the cards still give every count
   const countsFit = textWidth(fmt(maxTotal), TEXT.small) <= pitchB - 2;
-  label('bars', 'Rows in each raw table', 8, L.barLabel, TEXT.heading, 'start');
+  const barsHeading = label('bars', 'Rows in each raw table', 8, L.barLabel, TEXT.heading, 'start');
+  // what the yellow under the bars means, while someone is followed
+  const longestId = study.participants.reduce((a, p) => (String(p.id).length > a.length ? String(p.id) : a), '');
+  label('barkey', '', labelBox(barsHeading).x1 + 12, L.barLabel, TEXT.small, 'start', { maxText: barKeyText(longestId) });
   const bars = ordered.map((table, i) => {
     const cx = Math.round((startB + i * pitchB + pitchB / 2) * 10) / 10;
     const row = oneRow ? 0 : i % 2;
@@ -798,6 +834,8 @@ export function buildWorld(study) {
       count: countsFit ? label(`barcount:${table}`, '', cx, L.barCount, TEXT.small, 'middle', { maxText: fmt(total) }) : null,
       mine: countsFit ? label(`barmine:${table}`, '', cx, L.barMine, TEXT.small, 'middle', { maxText: fmt(total) }) : null,
       nameLabel: names[i] ? label(`barname:${table}`, names[i], cx, L.barName + L.barNameStep * row, TEXT.bar) : null,
+      writersX: writersMid(table),
+      writersSpan: writersSpan(table),
       total,
     };
   });
@@ -1001,6 +1039,81 @@ export function rowsEntering(world, day) {
 export function linkCurve(a, b) {
   const my = (a[1] + b[1]) / 2;
   return [a, [a[0], my], [b[0], my], b];
+}
+
+/**
+ * The key beside the bars' heading while someone is followed: what the
+ * yellow part of a bar and the yellow number under it are.
+ *
+ * @param {string} participantId
+ * @returns {string}
+ */
+export function barKeyText(participantId) {
+  return `In yellow: the rows of ${participantId}, the participant followed`;
+}
+
+/**
+ * Where a hit's card opens on the stage, so it does not cover the links it
+ * lights up: a table's card beside its bar, on the side away from most of
+ * its writers, standing on the stage's bottom margin; a node's card above
+ * the node; a place's, the visits' and a block's card at the top of the
+ * stage beside the thing; a participant's beside their circle. Only one of
+ * `left` and `right`, and one of `top` and `bottom`, is set.
+ *
+ * @param {ReturnType<typeof buildWorld>} world
+ * @param {{kind: string, id: string}} hit
+ * @param {?number[]} [at]  `[x, y]` of a participant's circle, for a participant's card.
+ * @returns {?{left?: number, right?: number, top?: number, bottom?: number, maxHeight: number}}
+ *   Pixels from the stage's edges; null for a hit with no place on the chart.
+ */
+export function cardPlacement(world, hit, at = null) {
+  const { width: W, gap: G, margin: M } = CARD;
+  const fw = FIG.width;
+  const fh = FIG.height;
+  const round = (v) => Math.round(v);
+  /** Beside the span x0..x1: right of it when `preferRight` and it fits, else left, else the side with more room. */
+  const beside = (x0, x1, preferRight) => {
+    const fitsRight = x1 + G + W <= fw - M;
+    const fitsLeft = x0 - G - W >= M;
+    const right = preferRight ? fitsRight || !fitsLeft : !fitsLeft && (fitsRight || fw - x1 > x0);
+    return right ? { left: round(Math.min(x1 + G, fw - M - W)) } : { right: round(Math.min(fw - x0 + G, fw - M - W)) };
+  };
+  switch (hit && hit.kind) {
+    case 'table': {
+      const b = world.barByTable.get(hit.id);
+      if (!b) return null;
+      // when the side away from the writers has no room, the card also clears the writers' links
+      const [w0, w1] = b.writersSpan || [b.cx, b.cx];
+      const side = beside(b.hit.x, b.hit.x + b.hit.w, b.writersX <= b.cx);
+      if (side.left !== undefined) side.left = round(Math.min(fw - M - W, Math.max(side.left, w1 + G)));
+      else side.right = round(Math.min(fw - M - W, Math.max(side.right, fw - w0 + G)));
+      return { ...side, bottom: M, maxHeight: fh - 2 * M };
+    }
+    case 'node': {
+      const n = world.nodes.get(hit.id);
+      if (!n) return null;
+      const top = n.hit.y - G;
+      const side = n.x < fw / 2 ? { left: round(Math.max(M, n.x - 24)) } : { right: round(Math.max(M, fw - n.x - 24)) };
+      return { ...side, bottom: round(fh - top), maxHeight: round(top - M) };
+    }
+    case 'place':
+    case 'visits':
+    case 'block': {
+      const box = hit.kind === 'place' ? world.places.get(hit.id)?.hit : hit.kind === 'block' ? world.blocks.get(hit.id)?.hit : world.visitsGroup?.hit;
+      if (!box) return null;
+      // the visit columns span most of the spine: over them, not beside
+      if (hit.kind === 'visits') return { left: round(Math.max(M, Math.min(fw - M - W, box.x + box.w / 2 - W / 2))), top: M, maxHeight: fh - 2 * M };
+      return { ...beside(box.x, box.x + box.w, box.x + box.w / 2 < fw / 2), top: M, maxHeight: fh - 2 * M };
+    }
+    case 'person': {
+      if (!at) return null;
+      const [x, y] = at;
+      const side = beside(x - 4, x + 4, x < fw / 2);
+      return y < fh / 2 ? { ...side, top: round(y + G), maxHeight: round(fh - y - G - M) } : { ...side, bottom: round(fh - y + G), maxHeight: round(y - G - M) };
+    }
+    default:
+      return null;
+  }
 }
 
 /**

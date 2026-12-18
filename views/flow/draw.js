@@ -28,7 +28,7 @@ const LABEL_GROUP = Object.freeze({
 /** The text class of a label kind. */
 function textClass(kind, size) {
   if (kind.endsWith('count')) return 'sm-flow-text-count';
-  if (kind === 'barmine') return 'sm-flow-text-mine';
+  if (kind === 'barmine' || kind === 'barkey') return 'sm-flow-text-mine';
   return size >= TEXT.heading ? 'sm-flow-text-heading' : size >= TEXT.name ? 'sm-flow-text-name' : 'sm-flow-text-small';
 }
 
@@ -233,6 +233,7 @@ export function buildFigure(svg, world, palette) {
     links,
     bars,
     snapText: texts.get('snapshot') || null,
+    barKey: texts.get('barkey') || null,
     nowLine,
     nowDot,
     route,

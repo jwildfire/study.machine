@@ -39,6 +39,9 @@ import {
   ghostsFor,
   hash01,
   fmt,
+  SPUR_NODES,
+  barKeyText,
+  cardPlacement,
 } from './world.js';
 import { buildFigure } from './draw.js';
 import { cardModel, cardNodes } from './cards.js';
@@ -178,8 +181,8 @@ export function mount(el, study, options = {}) {
   const litLinks = new Set();
   let shown = null; // the hit whose card is showing
   let pinned = null; // the hit whose card is pinned
-  let cardSpot = { x: 0, y: 0 };
   let hot = null; // the hit whose links are highlighted
+  const hotEnds = new Set(); // the node, place and bar groups at the far ends of the lit links
   // the pace the host steps at, inferred from frames: days a second, and the bookkeeping for it
   let pace = 0;
   let stepsSinceFrame = 0;
@@ -244,6 +247,7 @@ export function mount(el, study, options = {}) {
         o.snap.setAttribute('visibility', 'hidden');
       }
       const mine = followId !== null ? `, ${fmt(theirs)} of them ${followId}'s` : '';
+      // (the key beside the heading says what the yellow is)
       o.g.setAttribute('aria-label', `Table ${b.table}: ${fmt(landed)} rows by ${scene.date}${mine}, ${fmt(b.total)} in the study`);
     }
   }
@@ -282,11 +286,12 @@ export function mount(el, study, options = {}) {
         `${fmt(scene.enrolled)} enrolled, ${fmt(scene.rows)} rows in ${world.bars.length} tables.`,
     );
     describeRoute();
-    if (shown) showCard(shown, cardSpot, Boolean(pinned));
+    if (shown) showCard(shown, Boolean(pinned));
   }
 
   function describeRoute() {
     toggleClass(fig.root, 'sm-flow-following', followId !== null);
+    if (fig.barKey) fig.barKey.textContent = followId !== null ? barKeyText(followId) : '';
     clear(fig.spurs);
     for (const o of fig.nodes.values()) toggleClass(o.g, 'sm-flow-theirs', false);
     const r = followId !== null ? routeOf(world, followId, day) : null;
@@ -299,10 +304,12 @@ export function mount(el, study, options = {}) {
     if (a) pts.push([a.x, a.y]);
     fig.route.setAttribute('d', pts.map((p, i) => `${i ? 'L' : 'M'}${at1(p[0])},${at1(p[1])}`).join(''));
     for (const sp of r.spurs) {
+      toggleClass(fig.nodes.get(sp.node).g, 'sm-flow-theirs', true);
+      // a dashed spur only to the nodes on the way out; the ring marks the rest
+      if (!SPUR_NODES.has(sp.node)) continue;
       const [x1, y1] = trackPoint(world, sp.from);
       const n = world.nodes.get(sp.node);
       fig.spurs.appendChild(svg('line', { class: 'sm-flow-spur', x1, y1, x2: n.x, y2: n.y }));
-      toggleClass(fig.nodes.get(sp.node).g, 'sm-flow-theirs', true);
     }
   }
 
@@ -335,61 +342,53 @@ export function mount(el, study, options = {}) {
     }
     return null;
   }
+  /** The group drawn for a node rows start from: a node, screening or enrollment, or the visits bracket. */
+  function sourceGroup(key) {
+    if (fig.nodes.has(key)) return fig.nodes.get(key).g;
+    if (key === 'visits') return fig.visits ? fig.visits.g : null;
+    return fig.places.has(key) ? fig.places.get(key).g : null;
+  }
   function setHot(hit) {
     const key = hit ? `${hit.kind}|${hit.id}` : null;
     if (key === hot) return;
     hot = key;
     const src = hit ? sourceOfHit(hit) : null;
     const table = hit && hit.kind === 'table' ? hit.id : null;
+    for (const g of hotEnds) toggleClass(g, 'sm-flow-hot', false);
+    hotEnds.clear();
     let any = false;
     for (const lk of world.links) {
       const on = (src !== null && lk.source === src) || (table !== null && lk.table === table);
       toggleClass(fig.links.get(lk.key), 'sm-flow-hot', on);
-      any = any || on;
+      if (!on) continue;
+      any = true;
+      // and the far ends: the writer the link starts from, and the bar it ends at
+      const from = sourceGroup(lk.source);
+      if (from) hotEnds.add(from);
+      hotEnds.add(fig.bars.get(lk.table).g);
     }
+    for (const g of hotEnds) toggleClass(g, 'sm-flow-hot', true);
     toggleClass(fig.root, 'sm-flow-hovering', any);
   }
 
-  function boxOf(hit) {
-    switch (hit.kind) {
-      case 'person': {
-        const a = actors.get(hit.id);
-        return a ? { x: a.x, y: a.y, w: 0, h: 0 } : null;
-      }
-      case 'place':
-        return world.places.get(hit.id)?.hit || null;
-      case 'visits':
-        return world.visitsGroup ? world.visitsGroup.hit : null;
-      case 'block':
-        return world.blocks.get(hit.id)?.hit || null;
-      case 'node':
-        return world.nodes.get(hit.id)?.hit || null;
-      case 'table':
-        return world.barByTable.get(hit.id)?.hit || null;
-      default:
-        return null;
-    }
-  }
-
-  function showCard(hit, spot, isPinned) {
+  function showCard(hit, isPinned) {
     const model = cardModel(world, state, scene, hit, { palette, follow: followId, inFlight });
-    if (!model) {
+    const a = hit && hit.kind === 'person' ? actors.get(hit.id) : null;
+    const spot = model ? cardPlacement(world, hit, a ? [a.x, a.y] : null) : null;
+    if (!model || !spot) {
       hideCard();
       return;
     }
     shown = hit;
-    cardSpot = spot;
     clear(card);
     for (const n of cardNodes(h, model)) card.appendChild(n);
-    // beside the thing, on the side with room, without measuring the card
-    const right = spot.x > 480;
-    const below = spot.y < 300;
-    card.style.setProperty('left', right ? 'auto' : `${Math.round(spot.x + 12)}px`);
-    card.style.setProperty('right', right ? `${Math.round(960 - spot.x + 12)}px` : 'auto');
-    card.style.setProperty('top', below ? `${Math.round(spot.y + 12)}px` : 'auto');
-    card.style.setProperty('bottom', below ? 'auto' : `${Math.round(600 - spot.y + 12)}px`);
-    // a tall card (a table's latest row) stays inside the stage
-    card.style.setProperty('max-height', `${Math.max(80, Math.round(below ? 600 - spot.y - 16 : spot.y - 16))}px`);
+    // where it does not cover the links it lights, without measuring the card
+    const px = (v) => (v === undefined ? 'auto' : `${v}px`);
+    card.style.setProperty('left', px(spot.left));
+    card.style.setProperty('right', px(spot.right));
+    card.style.setProperty('top', px(spot.top));
+    card.style.setProperty('bottom', px(spot.bottom));
+    card.style.setProperty('max-height', `${Math.max(80, spot.maxHeight)}px`);
     toggleClass(card, 'sm-flow-card-pinned', isPinned);
     setHidden(card, false);
   }
@@ -401,13 +400,6 @@ export function mount(el, study, options = {}) {
   }
   const same = (a, b) => Boolean(a && b && a.kind === b.kind && a.id === b.id);
 
-  function spotOf(hit) {
-    const b = boxOf(hit);
-    if (!b) return { x: 480, y: 300 };
-    if (hit.kind === 'table') return { x: b.x + b.w / 2, y: b.y };
-    return { x: b.x + b.w / 2, y: b.y + b.h / 2 };
-  }
-
   function hover(hit) {
     if (destroyed) return;
     setHot(hit);
@@ -417,7 +409,7 @@ export function mount(el, study, options = {}) {
       return;
     }
     if (same(hit, shown)) return;
-    showCard(hit, spotOf(hit), false);
+    showCard(hit, false);
   }
 
   /** A press on a thing: a click, or Enter or Space on a focused node or bar. */
@@ -436,7 +428,7 @@ export function mount(el, study, options = {}) {
       hideCard();
     } else {
       pinned = hit;
-      showCard(hit, spotOf(hit), true);
+      showCard(hit, true);
     }
     if (hit.kind === 'table') emitter.emit('select', { kind: 'table', id: hit.id });
   }
@@ -592,7 +584,7 @@ export function mount(el, study, options = {}) {
     if (landed.size > 0) {
       describeBars();
       // an open table card counts the same rows as its bar
-      if (shown && shown.kind === 'table' && landed.has(shown.id)) showCard(shown, cardSpot, Boolean(pinned));
+      if (shown && shown.kind === 'table' && landed.has(shown.id)) showCard(shown, Boolean(pinned));
     }
     // the followed participant's route ends at their circle once it comes to rest
     if (routeMoved) describeRoute();

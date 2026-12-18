@@ -50,6 +50,11 @@ import {
   TEXT,
   nameLines,
   visitColumnName,
+  SPUR_NODES,
+  CARD,
+  cardPlacement,
+  linkCurve,
+  barKeyText,
 } from '../views/flow/world.js';
 import { cardModel, cardNodes, PLACE_TEXT, NODE_TEXT } from '../views/flow/cards.js';
 import { trackPath } from '../views/flow/draw.js';
@@ -723,7 +728,7 @@ test('circles take their status colors, bars their table colors; follow fades th
   assert.equal(m.host.byClass('sm-flow-me').length, 1);
   assert.match(route.getAttribute('d'), new RegExp(`^M40,${LAYOUT.spine}L`));
   const r = routeOf(datasimWorld, 'S0014', 200);
-  assert.equal(m.host.byClass('sm-flow-spur').length, r.spurs.length);
+  assert.equal(m.host.byClass('sm-flow-spur').length, r.spurs.filter((sp) => SPUR_NODES.has(sp.node)).length);
   assert.equal(m.host.byClass('sm-flow-theirs').length, r.spurs.length);
   // their share of each bar
   for (const b of datasimWorld.bars) {
@@ -1060,4 +1065,114 @@ test('the track\'s riser reaches every disposition block, above and below the sp
   const ys = OUTCOME_BLOCKS.map((o) => trackPoint(datasimWorld, o)[1]);
   assert.equal(Number(m[3]), Math.min(...ys));
   assert.equal(Number(m[4]), Math.max(LAYOUT.spine, ...ys));
+});
+
+test('a followed participant gets dashed spurs only to the nodes on the way out, and a key says what yellow is', () => {
+  const m = mounted(datasim);
+  m.handle.setDay(datasimReplay.lastDay);
+  const key = () => m.host.findAll((n) => n.tagName === 'text' && n.hasClass('sm-flow-text-mine') && /^In yellow/.test(n.textContent));
+  assert.equal(key().length, 0);
+  for (const p of datasim.participants) {
+    m.handle.follow(p.id);
+    const r = routeOf(datasimWorld, p.id, datasimReplay.lastDay);
+    const spurs = m.host.byClass('sm-flow-spur');
+    assert.ok(spurs.length <= SPUR_NODES.size, `${p.id}: ${spurs.length} spurs`);
+    assert.equal(spurs.length, r.spurs.filter((sp) => SPUR_NODES.has(sp.node)).length, p.id);
+    assert.equal(m.host.byClass('sm-flow-theirs').length, r.spurs.length, `${p.id}: every node reached keeps its ring`);
+  }
+  m.handle.follow('S0014');
+  assert.equal(key().length, 1);
+  assert.equal(key()[0].textContent, barKeyText('S0014'));
+  m.handle.follow(null);
+  assert.equal(m.host.findAll((n) => n.tagName === 'text' && /^In yellow/.test(n.textContent)).length, 0);
+  m.handle.destroy();
+});
+
+test('hover lights the links and their far ends: the writers and the bars', () => {
+  const m = mounted(datasim);
+  m.handle.setDay(300);
+  m.over(m.target('Event node: Data entry'));
+  const lit = datasimWorld.links.filter((l) => l.source === 'entry');
+  assert.ok(lit.length > 0);
+  for (const l of lit) assert.ok(m.target(`Table ${l.table}:`).hasClass('sm-flow-hot'), l.table);
+  assert.ok(m.target('Event node: Data entry').hasClass('sm-flow-hot'));
+  m.over(m.target('Table Raw_AE:'));
+  for (const l of datasimWorld.links.filter((x) => x.table === 'Raw_AE')) {
+    const name = datasimWorld.nodes.has(l.source) ? `Event node: ${datasimWorld.nodes.get(l.source).name}` : l.source === 'visits' ? 'Visits after enrollment' : `Place: ${datasimWorld.places.get(l.source).name}`;
+    assert.ok(m.target(name).hasClass('sm-flow-hot'), name);
+  }
+  assert.equal(m.target('Event node: Data entry').hasClass('sm-flow-hot'), datasimWorld.links.some((x) => x.table === 'Raw_AE' && x.source === 'entry'));
+  m.chart.dispatch('mouseleave', {});
+  assert.equal(m.host.byClass('sm-flow-hot').length, 0);
+  m.handle.destroy();
+});
+
+test('cards open where they do not cover the links they light, with room for the tallest', () => {
+  const W = CARD.width;
+  const rectOf = (pl) => {
+    const x0 = pl.left !== undefined ? pl.left : FIG.width - pl.right - W;
+    const y0 = pl.top !== undefined ? pl.top : FIG.height - pl.bottom - pl.maxHeight;
+    return { x0, x1: x0 + W, y0, y1: y0 + pl.maxHeight };
+  };
+  const inside = (r, [x, y]) => x > r.x0 && x < r.x1 && y > r.y0 && y < r.y1;
+  const pointsOf = (l) => {
+    const c = linkCurve(datasimWorld.sources.get(l.source).anchor, datasimWorld.barByTable.get(l.table).intake);
+    return Array.from({ length: 21 }, (_, i) => onCurve(c, i / 20));
+  };
+  for (const [name, , world] of BOTH) {
+    for (const hit of [...world.bars.map((b) => ({ kind: 'table', id: b.table })), ...PASS_NODES.map((n) => ({ kind: 'node', id: n.key }))]) {
+      const pl = cardPlacement(world, hit);
+      const r = rectOf(pl);
+      assert.ok(r.x0 >= CARD.margin - 0.5 && r.x1 <= FIG.width - CARD.margin + 0.5 && r.y0 >= CARD.margin - 0.5 && r.y1 <= FIG.height - CARD.margin + 0.5, `${name}: ${hit.id} card on the stage`);
+      if (hit.kind === 'table') {
+        const b = world.barByTable.get(hit.id);
+        assert.ok(r.x1 <= b.hit.x || r.x0 >= b.hit.x + b.hit.w, `${name}: ${hit.id} card beside its bar`);
+        assert.ok(pl.maxHeight >= 420, `${name}: room for a long table card`);
+      } else {
+        const n = world.nodes.get(hit.id);
+        assert.ok(r.y1 <= n.hit.y, `${name}: ${hit.id} card above its node`);
+        assert.ok(pl.maxHeight >= 180, `${name}: ${hit.id} room for a node card`);
+      }
+    }
+  }
+  // datasim: a node's card covers none of its links; a table's card none of its main writer's link
+  for (const n of PASS_NODES) {
+    const r = rectOf(cardPlacement(datasimWorld, { kind: 'node', id: n.key }));
+    for (const l of datasimWorld.links.filter((x) => x.source === n.key)) {
+      for (const pt of pointsOf(l)) assert.ok(!inside(r, pt), `${n.key} card over its link to ${l.table}`);
+    }
+  }
+  for (const b of datasimWorld.bars) {
+    const r = rectOf(cardPlacement(datasimWorld, { kind: 'table', id: b.table }));
+    const main = datasimWorld.links.filter((x) => x.table === b.table).sort((x, y) => y.rows - x.rows)[0];
+    for (const pt of pointsOf(main)) assert.ok(!inside(r, pt), `${b.table} card over its link from ${main.source}`);
+  }
+  // places, the visits and blocks open from the top; a participant's beside their circle
+  for (const hit of [{ kind: 'place', id: 'screening' }, { kind: 'visits', id: 'visits' }, { kind: 'block', id: 'completed' }]) {
+    const pl = cardPlacement(datasimWorld, hit);
+    assert.equal(pl.top, CARD.margin, hit.id);
+  }
+  assert.equal(cardPlacement(datasimWorld, { kind: 'person', id: 'S0001' }), null, 'a participant needs their circle');
+  assert.ok(cardPlacement(datasimWorld, { kind: 'person', id: 'S0001' }, [100, 80]).top > 80);
+  assert.equal(cardPlacement(datasimWorld, { kind: 'node', id: 'nope' }), null);
+  // and on the chart: the style carries the placement
+  const m = mounted(datasim);
+  m.handle.setDay(300);
+  m.over(m.target('Event node: Data entry'));
+  const pl = cardPlacement(datasimWorld, { kind: 'node', id: 'entry' });
+  assert.equal(card(m.host).style.props.get('bottom'), `${pl.bottom}px`);
+  assert.equal(card(m.host).style.props.get('top'), 'auto');
+  m.handle.destroy();
+});
+
+test('the now line is not the follow yellow, and hover draws no box outline', () => {
+  const css = readFileSync(fileURLToPath(new URL('../views/flow/flow.css', import.meta.url)), 'utf8');
+  const rule = (sel) => {
+    const i = css.indexOf(`${sel} {`);
+    return i < 0 ? '' : css.slice(i, css.indexOf('}', i));
+  };
+  assert.doesNotMatch(rule('.sm-flow-now'), /#ffe14d/i);
+  assert.doesNotMatch(rule('.sm-flow-now-dot'), /#ffe14d/i);
+  assert.match(rule('.sm-flow-target:focus-visible .sm-flow-hit'), /stroke: #/);
+  assert.doesNotMatch(rule('.sm-flow-target:hover .sm-flow-hit'), /stroke: #/);
 });
