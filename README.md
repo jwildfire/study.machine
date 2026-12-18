@@ -24,6 +24,7 @@ up by hand (the test fixture). None of it comes from a real study, site or perso
 | `core/index.js` | The public API in one import. |
 | `views/classic/` | The classic city view: Sim Study's isometric city, ported to the contract (see `PROVENANCE.md`). |
 | `views/under-city/` | The "under the city" view: a pixel-art cross-section with the sites above ground and the stations, pipes and table tanks below. |
+| `views/subway/` | The subway map view: a pixel-art transit map, with participants riding the lines and every row dropping as a ticket onto its table's platform. |
 | `views/index.js` | The list of views a host offers. |
 | `adapter/datasim.js` | Turns datasim's prebuilt study (`datasim-prebuilt/1`) into a study object. Pure: no DOM, no network. |
 | `vendor/datasim/0.1.0/` | datasim 0.1.0's prebuilt study and license, copied unchanged (see `SOURCE.md` there). |
@@ -32,7 +33,7 @@ up by hand (the test fixture). None of it comes from a real study, site or perso
 | `test/` | Tests, and a tiny hand-written study used by them (`test/fixtures/tiny-study.js`). |
 | `.github/workflows/` | CI (`check.yaml`, job `views-check`: the tests on Node 22) and the Pages deploy (`pages.yaml`). |
 | `hosts.md` | Every outside host the repository or its CI touches, and why. |
-| `PROVENANCE.md` | Where the classic city, the under-the-city view, the vendored datasim study and the table names come from. |
+| `PROVENANCE.md` | Where the classic city, the under-the-city view, the subway map, the vendored datasim study and the table names come from. |
 
 ## The view contract, in short
 
@@ -134,6 +135,61 @@ The comments in `adapter/datasim.js` give every rule.
 - A snapshot stamp shows only when the study has snapshot days.
 - Colors that carry meaning come from `core/palette.js`; the scenery has its own colors.
 
+## The subway map view
+
+`views/subway/` is a pixel view (480 x 300, shown at 2x), laid out for that size. It reads only
+the study object and `createReplay(study)`.
+
+- The map: a trunk line from the study through the sites, the participant stop, screening and
+  enrollment; a grey spur from enrollment to the screen-failure terminus; the visit line on to a
+  loop (one lap per visit) with a lab line; branches for adverse events (with a medications leaf),
+  deviations, and data entry, changes and queries; then treatment end, study end and a death stop,
+  and one terminus per final outcome: screen-failed, completed, withdrew, died, and on study at
+  the close. Two yards hold participants waiting for enrollment and participants on study between
+  visits. One lamp per site, red until the site opens, green while it is open.
+- Participants are dots in their status colors. They appear on the day they are screened, ride
+  through the stops of that day's events, and rest in a yard or, from the day their outcome is
+  final, in its terminus. Where they rest comes from the participant record (`outcome`, `endDay`)
+  and their status only. A terminus holds 96 dots, the screening yard 49 and the on-study yard
+  108 (datasim's busiest are 56, 18 and 63). Past that, extra dots share the last slot: the
+  counts stay right, but only the first of them can be clicked.
+- Stations, by event type (datasim's type, else the palette's lane name): `study`; `site`;
+  `participant`; screening for `screening`, `ie`, `baseline` and visits before the enrollment day;
+  enrollment for `enrollment` and `randomization`; visits for later visits; labs for `lab_panel`,
+  `lab` and `pk`; adverse events for `adverse_event` and `ae`; medications for `conmed` and
+  `anticancer`; deviations for `deviation` and `pd`; entry, changes and queries for `entry`,
+  `datachg` and `query` (and their lane names); `treatment_end`; `study_end`; `death`. Any other
+  type counts at its parent event's station (datasim's `consent` withdrawals at study end).
+  Only trunk and branch events move a dot; labs, medications and data events do not.
+- The database: a conveyor and one platform per raw table (23 for datasim), labeled by the table
+  name without `Raw_`, shortened past 12 characters (the full name is in the card and the
+  accessible label). Labels stand in one row when they all fit, else on two rows, the lower row
+  hanging from its platforms by a thin leader. Every row drops as a ticket from the station that
+  wrote it onto its platform on the day it enters the study (the table's `dayColumn` date, else
+  its event's day).
+  Platforms fill by the log of their rows against the largest table.
+- `setDay` places everything at rest for that day, in any order. When the host steps forward by
+  one to three days, each day's rides and tickets animate in turn, unless motion is reduced. At
+  most 140 tickets travel at once (plus 40 of the followed participant's), shared fairly across
+  stations and tables; the rest go straight onto their platforms, and platform labels and cards
+  count the rows that have landed. A ticket aims at its stack as it stands when it turns down onto
+  the platform. A station pulses when a dot reaches it (stations that only write rows pulse on
+  the day's step), a stack's top sparkles as a ticket lands, and a bar lights under the lamps
+  when a site opens. Rides and tickets speed up when the host steps quickly. The animation
+  frames stop when nothing moves.
+- `follow` fades the lines and everyone else (the yards and termini stay dark), rings the
+  participant in yellow, lights their route so far from their real events, and frames their
+  tickets while they are followed.
+- Clicking a dot sends `participant`, a lamp `site` and a platform `table`. Stations, yards and
+  termini show a card only. Hover cards and pinned cards sit inside the stage; Escape closes a
+  pinned card. The labels over the canvas are buttons, so the keyboard reaches the same cards and
+  selects (lamps are reached by pointer only).
+- A platform's card shows the table's real columns, the latest row it holds by the day, its count,
+  and how many of its rows belong to the followed participant.
+- A snapshot stamp shows only when the study has snapshot days.
+- Colors that carry meaning come from `core/palette.js`; the paper, depot, yards and lamps have
+  their own colors.
+
 ## Running the demo
 
 The demo page lives in `demo/`. Its data picker offers datasim 0.1.0's study (seed 1, 100
@@ -141,10 +197,11 @@ participants, the default) and the made-up test fixture (8 participants). The da
 fetched from the site's own copy in `vendor/`, run through the adapter and replayed; if it cannot
 be loaded, or a view cannot show it, the page says which and plays the fixture. A note on the
 page says the data is simulated and what was trimmed. The study plays in the view picked (the
-classic city or under the city), with a clock (play, pause, 1, 7 or 30 days a second, a day slider
-and jump to a day) and the follow panel. Clicking a site follows its first participant, and
-clicking a person under the city follows them; picking a participant or an event in the panel
-outlines their site in the classic city and marks them under the city.
+classic city, under the city or the subway map), with a clock (play, pause, 1, 7 or 30 days a
+second, a day slider and jump to a day) and the follow panel. Clicking a site follows its first
+participant, and clicking a person under the city or a dot on the subway map follows them;
+picking a participant or an event in the panel outlines their site in the classic city and marks
+them under the city and on the subway map.
 
 It needs no build: serve the repository root with any static file server and open `/demo/` in
 a browser. For example:
@@ -168,8 +225,8 @@ node --test test/*.test.js
 (`npm test` runs the same.) The tests cover everything that is not drawing: the contract
 checks, study validation, the replay (seeking to a day equals stepping to it), the stage
 arithmetic, the DOM helper's refusals, the follow panel's logic and DOM, the classic view's
-layout, lit buildings, hit test and mount contract, the under-the-city view's layout, rows by day,
-scene, paths, hit test, cards and mount contract, using a tiny stand-in document and a
+layout, lit buildings, hit test and mount contract, the under-the-city and subway map views'
+layout, rows by day, scene, paths, hit test, cards and mount contract, using a tiny stand-in document and a
 recording canvas instead of a browser. The datasim tests run the adapter, the replay and the follow
 panel on the vendored study (read from disk) and check the vendored files against their sha256
 values. The demo's data choice runs on the stand-in document with a stub fetch. Source checks hold
