@@ -107,8 +107,9 @@ The comments in `adapter/datasim.js` give every rule.
 `views/under-city/` is a pixel view (480 x 300, shown at 2x). It reads only the study object and
 `createReplay(study)`.
 
-- Above ground: one building per site (windows light as the site enrolls), and the sponsor, lab
-  and data management buildings. People appear when they are screened and stand at their site;
+- Above ground: one building per site (two windows lit for each participant at the site now, so
+  the street dims as the study ends), and the sponsor, lab and data management buildings. People
+  appear when they are screened and stand at their site, walking to its door for each visit;
   once their outcome is final they move to one of four park areas: screen failure, completed,
   withdrew, died.
 - Underground: one station per workflow that handled the study's events, and one tank per raw
@@ -118,8 +119,11 @@ The comments in `adapter/datasim.js` give every rule.
   enters the study (the table's `dayColumn` date, else its event's day). Tanks fill by the square
   root of their rows against the largest table.
 - `setDay` places everything at rest for that day, in any order. When the host steps forward by
-  exactly one day, that day's cartridges (at most 140 at once) and walkers animate, unless motion
-  is reduced. The animation frames stop when nothing moves.
+  one to three days, each day's cartridges and walkers animate in turn, unless motion is reduced.
+  At most 140 cartridges travel at once (plus 40 of the followed participant's), shared fairly
+  across stations and tables; the rest go straight into their tanks, and tank labels count the
+  rows that have landed. Cartridges and walkers speed up when the host steps quickly; the view
+  infers the pace from how often the day moves on. The animation frames stop when nothing moves.
 - `follow` dims everyone else, marks the participant in yellow and frames their cartridges.
 - Clicking a person sends `participant`, a site building `site`, a tank `table`, and the sponsor,
   lab or data management building `department` when `study.departments` names one for it.
