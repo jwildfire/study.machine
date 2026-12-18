@@ -20,16 +20,22 @@
  *   (`study/site:1/participant:14/ae:1`). The parent is `parent_id` when that
  *   event is kept and not later; otherwise the nearest kept ancestor on the
  *   path that is not later (datasim's own parent is kept as `sourceParent`).
+ *   A parent link that would close a loop (possible only between events on
+ *   the same day) is moved the same way, to an ancestor that does not lead
+ *   back to the event, or to none.
  * - Sites: the `site` events, by site number. Id: the `pi_number` of the
  *   site's `Raw_SITE` row (the `invid` other tables carry), else the path
- *   segment (`site:3`). Name: city and country from that row. Open day:
- *   `site_active_dt`, else the site event's day. No site closes.
+ *   segment (`site:3`). Name: city and country from that row. Open day: the
+ *   earlier of `site_active_dt` and the site event's day. No site closes.
  * - Participants: the `participant` events, by participant number, joined by
  *   event path to their rows. Id: `Raw_SUBJ.subjid`, else the path segment.
- *   Screen day: the participant event's day. Then:
- *   - `Raw_ENROLL.enrollyn` is `N`: screen failure, ending on the day of the
- *     enrollment event (`enroll_dt`);
- *   - enrolled (`enrollyn` is `Y`, or with no `Raw_ENROLL` row a randomization):
+ *   Only rows the study keeps are read (their event is in the study and their
+ *   `entered_dt` is not after `as_of`), so nothing recorded after `as_of`
+ *   decides an outcome. Screen day: the participant event's day. Then:
+ *   - `Raw_ENROLL.enrollyn` is `N` (or `No`, any case): screen failure, ending
+ *     on the day of the enrollment event (`enroll_dt`);
+ *   - enrolled (`enrollyn` is `Y` or `Yes`, any case; with no `Raw_ENROLL` row,
+ *     or a value that is neither, a randomization):
  *     enroll day from the enrollment event (`enroll_dt`), randomization day and
  *     arm from the randomization event and `Raw_Randomization` (`rgmn_dt`,
  *     `arm`), and the ending from, in order: a `Raw_Death` row, a `death` event
@@ -37,22 +43,31 @@
  *     study-end day); `Raw_STUDCOMP.compyn` `Y` (completed) or `N` (withdrew,
  *     whatever the reason), on the study-end day (`compdt`); else ongoing;
  *   - neither: still screening (ongoing, never enrolled).
+ *   A screening decision with no day in the study (no enrollment event and no
+ *   `enroll_dt` within it) leaves the participant screening, and is counted;
+ *   an enrolled participant with a randomization in the study takes that day
+ *   as the enroll day instead (counted in `sourceInfo.adjusted`).
  *   An event's day wins over the matching row date; they agree in datasim's
  *   output. A milestone that would come before an earlier one is moved up to
  *   it, and counted in `sourceInfo.adjusted`.
  * - Tables: datasim's ids as names, in datasim's order. Columns: the union of
  *   the record keys, in first-seen order (a missing key is null). Values as
- *   they are. `eventIdColumn` is `event_id`; `dayColumn` is `entered_dt`, so
- *   the replay counts a row from the day it reached the database. Each table
- *   also carries `rowsTotal` (datasim's count before trimming) and `trimmed`.
+ *   they are, except that an `entered_dt` written as a timestamp
+ *   (`2024-02-03T00:00:00Z`) is cut to its date. `eventIdColumn` is
+ *   `event_id`; `dayColumn` is `entered_dt`, so the replay counts a row from
+ *   the day it reached the database. Each table also carries `rowsTotal`
+ *   (datasim's count before trimming) and `trimmed`; `sourceInfo.tables` adds
+ *   how many participants the kept rows belong to and their last entry date.
  * - Snapshots: none (datasim's prebuilt study has no snapshot days), unless
  *   `options.snapshots` is `monthly`.
  *
  * What does not fit is dropped (an event outside the study, a repeated id, an
  * event under a site or participant that is not there, a row whose event is
  * not kept or whose `entered_dt` is not a date within the study) or relinked
- * (a parent that is missing or later), and counted in `meta.sourceInfo`;
- * nothing is thrown for it.
+ * (a parent that is missing, later or in a loop), and counted in
+ * `meta.sourceInfo`; nothing is thrown for it. A `TypeError` is thrown only
+ * when the input is not a datasim prebuilt study with a usable start date and
+ * as-of date.
  *
  * @module adapter/datasim
  */
@@ -123,6 +138,58 @@ export function monthlyDays(startDate, endDay) {
   return days;
 }
 
+/** `Y`/`Yes` is true, `N`/`No` is false (any case, spaces trimmed); anything else is null. */
+function yesNo(value) {
+  if (typeof value !== 'string') return null;
+  const v = value.trim().toLowerCase();
+  if (v === 'y' || v === 'yes') return true;
+  if (v === 'n' || v === 'no') return false;
+  return null;
+}
+
+/**
+ * Break every loop in the events' parent links. An event whose parent chain
+ * comes back to it is moved to the nearest ancestor on its id's path that
+ * `fits` and does not lead back to it, or to no parent. In each loop the event
+ * moved is the first, from the one found, whose parent is not on its own path.
+ *
+ * @param {Array<{id: string, parent: ?string}>} events  Changed in place.
+ * @param {function(object, string): boolean} fits  Whether an id may be the event's parent.
+ * @returns {number}  How many links were moved.
+ */
+export function breakParentLoops(events, fits) {
+  const byId = new Map(events.map((e) => [e.id, e]));
+  // follow the parents up from `from`; true when the chain reaches `target`
+  const leadsTo = (from, target) => {
+    const seen = new Set();
+    for (let id = from; id !== null && id !== undefined; id = byId.has(id) ? byId.get(id).parent : null) {
+      if (id === target) return true;
+      if (seen.has(id)) return false; // a loop that does not hold target
+      seen.add(id);
+    }
+    return false;
+  };
+  let moved = 0;
+  for (const start of events) {
+    while (start.parent !== null && leadsTo(start.parent, start.id)) {
+      // the loop, from start round to the event whose parent is start
+      const loop = [start];
+      for (let e = byId.get(start.parent); e !== start; e = byId.get(e.parent)) loop.push(e);
+      const onPath = (e) => e.parent !== null && e.id.startsWith(e.parent + '/');
+      const moving = loop.find((x) => !onPath(x)) || start;
+      let parent = null;
+      const parts = moving.id.split('/');
+      for (let i = parts.length - 1; i > 0 && parent === null; i -= 1) {
+        const pid = parts.slice(0, i).join('/');
+        if (fits(moving, pid) && !leadsTo(pid, moving.id)) parent = pid;
+      }
+      moving.parent = parent;
+      moved += 1;
+    }
+  }
+  return moved;
+}
+
 /**
  * Turn datasim's prebuilt study into a study object.
  *
@@ -160,6 +227,14 @@ export function fromDatasimPrebuilt(prebuilt, options = {}) {
     throw new TypeError('fromDatasimPrebuilt: as_of must be a date as YYYY-MM-DD, on or after params.start_dt');
   }
   const inStudy = (d) => Number.isInteger(d) && d >= 0 && d <= endDay;
+  // a row's entered_dt: its YYYY-MM-DD (a timestamp is cut to its date), or
+  // null when there is none; undefined when it is not a date in the study
+  const enteredDate = (value) => {
+    if (value === null || value === undefined) return null;
+    if (typeof value !== 'string') return undefined;
+    const date = value.slice(0, 10);
+    return inStudy(exactDayOf(date)) ? date : undefined;
+  };
 
   const tableList = Array.isArray(prebuilt.tables) ? prebuilt.tables.filter((t) => isObject(t) && Array.isArray(t.records)) : [];
   const tableById = new Map();
@@ -191,11 +266,13 @@ export function fromDatasimPrebuilt(prebuilt, options = {}) {
     candidates.set(raw.event_id, { raw, day, path: eventPath(raw.event_id) });
   }
 
-  // rows of the participant- and site-level tables, by the event that wrote them
+  // a row the study can keep: its event is in the study and it was entered by as_of
+  const usableRow = (r) => isObject(r) && candidates.has(r[EVENT_ID_COLUMN]) && enteredDate(r[DAY_COLUMN]) !== undefined;
+  // usable rows of the participant- and site-level tables, by the event that wrote them
   const rowsByEvent = (id) => {
     const m = new Map();
     const t = tableById.get(id);
-    if (t) for (const r of t.records) if (isObject(r) && typeof r.event_id === 'string' && !m.has(r.event_id)) m.set(r.event_id, r);
+    if (t) for (const r of t.records) if (usableRow(r) && !m.has(r.event_id)) m.set(r.event_id, r);
     return m;
   };
   // the same, keyed by the participant's path (first row wins)
@@ -204,7 +281,7 @@ export function fromDatasimPrebuilt(prebuilt, options = {}) {
     const t = tableById.get(id);
     if (!t) return m;
     for (const r of t.records) {
-      if (!isObject(r)) continue;
+      if (!usableRow(r)) continue;
       const p = eventPath(r.event_id).participant;
       if (p !== null && !m.has(p)) m.set(p, r);
     }
@@ -232,7 +309,8 @@ export function fromDatasimPrebuilt(prebuilt, options = {}) {
       id,
       name: place || id,
       country,
-      openDay: inStudy(activeDay) ? activeDay : c.day,
+      // a site is open by its own event at the latest
+      openDay: inStudy(activeDay) ? Math.min(activeDay, c.day) : c.day,
       closeDay: null,
     });
   }
@@ -263,9 +341,17 @@ export function fromDatasimPrebuilt(prebuilt, options = {}) {
   const participantIdByPath = new Map();
   const participantIds = new Set();
   const participants = [];
-  const adjusted = { screenDayToSiteOpen: 0, enrollDayToScreenDay: 0, randDayToEnrollDay: 0, endDayToLastMilestone: 0 };
+  const adjusted = {
+    screenDayToSiteOpen: 0,
+    enrollDayToScreenDay: 0,
+    enrollDayFromRandomization: 0,
+    randDayToEnrollDay: 0,
+    endDayToLastMilestone: 0,
+  };
   let endedWithoutRow = 0; // a study-end sign with no usable outcome or day: kept ongoing
   let screeningWithoutDecision = 0;
+  let decisionWithoutDay = 0; // enrolled or screen-failed, but no day in the study for it
+  let enrollValuesUnread = 0; // an enrollyn that is neither yes nor no
   for (const c of participantEvents) {
     const pathId = c.raw.event_id;
     const site = siteIdByPath.get(c.path.site);
@@ -288,15 +374,25 @@ export function fromDatasimPrebuilt(prebuilt, options = {}) {
     }
     const p = { id, site, screenDay, enrollDay: null, randDay: null, arm: null, endDay: null, outcome: 'ongoing' };
 
-    const enrolled = enroll ? enroll.enrollyn === 'Y' : rand !== undefined || m.randomization !== undefined;
-    const screenFailed = enroll ? enroll.enrollyn === 'N' : false;
-    if (screenFailed) {
+    const said = enroll ? yesNo(enroll.enrollyn) : null;
+    if (enroll && said === null) enrollValuesUnread += 1;
+    const screenFailed = said === false;
+    const enrolled = said === true || (said === null && (rand !== undefined || m.randomization !== undefined));
+    let decidedDay = screenFailed || enrolled ? pick(m.enrollment, enroll && enroll.enroll_dt) : null;
+    if (enrolled && decidedDay === null) {
+      // no enrollment day, but a randomization in the study: enrolled by then
+      decidedDay = pick(m.randomization, rand && rand.rgmn_dt);
+      if (decidedDay !== null) adjusted.enrollDayFromRandomization += 1;
+    }
+    if ((screenFailed || enrolled) && decidedDay === null) {
+      // a decision with no day in the study: still screening as far as the study knows
+      decisionWithoutDay += 1;
+    } else if (screenFailed) {
       p.outcome = 'screen-failed';
-      const decided = pick(m.enrollment, enroll.enroll_dt) ?? screenDay;
-      if (decided < screenDay) adjusted.endDayToLastMilestone += 1;
-      p.endDay = Math.max(screenDay, decided);
+      if (decidedDay < screenDay) adjusted.endDayToLastMilestone += 1;
+      p.endDay = Math.max(screenDay, decidedDay);
     } else if (enrolled) {
-      const enrollDay = pick(m.enrollment, enroll && enroll.enroll_dt) ?? screenDay;
+      const enrollDay = decidedDay;
       if (enrollDay < screenDay) adjusted.enrollDayToScreenDay += 1;
       p.enrollDay = Math.max(screenDay, enrollDay);
       const randDay = pick(m.randomization, rand && rand.rgmn_dt);
@@ -386,8 +482,12 @@ export function fromDatasimPrebuilt(prebuilt, options = {}) {
       participant,
       site,
     };
-    if (given !== null && parent !== given) e.sourceParent = given;
+    e.sourceParent = given;
     events.push(e);
+  }
+  const parentsCycle = breakParentLoops(events, (child, pid) => pid !== child.id && kept.has(pid) && kept.get(pid).c.day <= child.day);
+  for (const e of events) {
+    if (e.sourceParent === null || e.sourceParent === e.parent) delete e.sourceParent;
   }
 
   // --- tables -----------------------------------------------------------------
@@ -396,6 +496,7 @@ export function fromDatasimPrebuilt(prebuilt, options = {}) {
   const droppedRows = {};
   const skippedTables = [];
   let droppedRowsTotal = 0;
+  let enteredDatesCut = 0;
   for (const t of tableList) {
     const name = t.id;
     if (typeof name !== 'string' || !TABLE_NAME_PATTERN.test(name) || Object.hasOwn(tables, name)) {
@@ -406,6 +507,8 @@ export function fromDatasimPrebuilt(prebuilt, options = {}) {
     const colIndex = new Map();
     const rows = [];
     let dropped = 0;
+    const rowParticipants = new Set();
+    let lastEntered = null;
     for (const r of t.records) {
       if (!isObject(r)) {
         dropped += 1;
@@ -418,13 +521,20 @@ export function fromDatasimPrebuilt(prebuilt, options = {}) {
           columns.push(k);
         }
       }
-      const entered = r[DAY_COLUMN];
-      if (!kept.has(r[EVENT_ID_COLUMN]) || (entered != null && !inStudy(exactDayOf(entered)))) {
+      const entered = enteredDate(r[DAY_COLUMN]);
+      if (!kept.has(r[EVENT_ID_COLUMN]) || entered === undefined) {
         dropped += 1;
         continue;
       }
       const row = new Array(columns.length).fill(null);
       for (const k of Object.keys(r)) row[colIndex.get(k)] = r[k] === undefined ? null : r[k];
+      if (entered !== null && entered !== r[DAY_COLUMN]) {
+        row[colIndex.get(DAY_COLUMN)] = entered;
+        enteredDatesCut += 1;
+      }
+      const who = eventPath(r[EVENT_ID_COLUMN]).participant;
+      if (who !== null) rowParticipants.add(who);
+      if (entered !== null && (lastEntered === null || entered > lastEntered)) lastEntered = entered;
       rows.push(row);
     }
     // rows read before a later row added a column get null for it
@@ -445,7 +555,7 @@ export function fromDatasimPrebuilt(prebuilt, options = {}) {
     table.rowsTotal = rowsTotal;
     table.trimmed = trimmed;
     tables[name] = table;
-    tableInfo[name] = { rowsTotal, records: t.records.length, rows: rows.length, trimmed };
+    tableInfo[name] = { rowsTotal, records: t.records.length, rows: rows.length, trimmed, participants: rowParticipants.size, lastEntered };
     if (dropped > 0) {
       droppedRows[name] = dropped;
       droppedRowsTotal += dropped;
@@ -483,9 +593,13 @@ export function fromDatasimPrebuilt(prebuilt, options = {}) {
         droppedEventsTotal,
         parentsMissing,
         parentsLater,
+        parentsCycle,
         skippedTables,
+        enteredDatesCut,
         participantsKeptOngoing: endedWithoutRow,
         participantsScreeningWithoutDecision: screeningWithoutDecision,
+        participantsDecisionWithoutDay: decisionWithoutDay,
+        enrollValuesUnread,
         adjusted,
       },
     },

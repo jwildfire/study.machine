@@ -3,9 +3,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { fromDatasimPrebuilt, eventPath, monthlyDays, DATASIM_FORMAT } from '../adapter/datasim.js';
+import { fromDatasimPrebuilt, eventPath, monthlyDays, breakParentLoops, DATASIM_FORMAT } from '../adapter/datasim.js';
 import { validateStudy, OUTCOMES, dayOfDate } from '../core/study.js';
-import { createReplay, statusOf } from '../core/replay.js';
+import { createReplay } from '../core/replay.js';
 
 const PREBUILT_PATH = fileURLToPath(new URL('../vendor/datasim/0.1.0/prebuilt.json', import.meta.url));
 const prebuilt = JSON.parse(readFileSync(PREBUILT_PATH, 'utf8'));
@@ -106,6 +106,7 @@ test('participant milestones and arms come from the rows and their events', () =
 test('events keep datasim ids, types, workflows and days, and take site and participant from the path', () => {
   const byId = new Map(study.events.map((e) => [e.id, e]));
   const siteOf = new Map(study.sites.map((s) => [`study/site:${Number(s.id.slice(2))}`, s.id]));
+  const subjByPath = new Map(raw.Raw_SUBJ.map((r) => [r.event_id, r.subjid]));
   for (const r of prebuilt.event_log.records) {
     const e = byId.get(r.event_id);
     assert.ok(e, r.event_id);
@@ -114,8 +115,21 @@ test('events keep datasim ids, types, workflows and days, and take site and part
     assert.equal(e.day, dayOfDate(study, r.event_dt));
     const path = eventPath(r.event_id);
     assert.equal(e.site, path.site === null ? null : siteOf.get(path.site));
-    assert.equal(e.participant === null, path.participant === null);
+    // the participant is the one whose Raw_SUBJ row the path names, not only someone at the site
+    assert.equal(e.participant, path.participant === null ? null : subjByPath.get(path.participant), r.event_id);
   }
+  // and each row's own subject column names its event's participant
+  const subjectOf = (r) => r.subjid ?? r.subjectenrollmentnumber ?? (typeof r.subjectname === 'string' ? r.subjectname.split('-')[0] : undefined);
+  let checked = 0;
+  for (const t of prebuilt.tables) {
+    for (const r of t.records) {
+      const who = subjectOf(r);
+      if (who === undefined) continue;
+      assert.equal(byId.get(r.event_id).participant, who, `${t.id} ${r.event_id}`);
+      checked += 1;
+    }
+  }
+  assert.ok(checked > 12000);
   assert.deepEqual(eventPath('study/site:3/participant:65/ae:1'), { site: 'study/site:3', participant: 'study/site:3/participant:65' });
   assert.deepEqual(eventPath('study'), { site: null, participant: null });
 });
@@ -158,6 +172,23 @@ test('the replay counts rows from their data-entry day', () => {
   assert.equal(end.statusCounts.died, 1);
 });
 
+/**
+ * A participant's status on a day, written from the study object's rules
+ * (core/study.js) and not from core/replay.js: walk the milestones in order and
+ * keep the last one reached.
+ */
+function statusFromMilestones(p, d) {
+  let status = 'waiting';
+  const steps = [
+    [p.screenDay, 'screening'],
+    [p.outcome === 'screen-failed' ? null : p.enrollDay, 'enrolled'],
+    [p.outcome === 'screen-failed' ? null : p.randDay, 'on-treatment'],
+    [p.outcome === 'ongoing' ? null : p.endDay, p.outcome],
+  ];
+  for (const [day, name] of steps) if (day !== null && day !== undefined && d >= day) status = name;
+  return status;
+}
+
 /** A forward-only reference, written apart from core/replay.js: running totals, one day at a time. */
 function stepThrough(s) {
   const added = Array.from({ length: s.meta.endDay + 1 }, () => ({}));
@@ -172,7 +203,7 @@ function stepThrough(s) {
   const running = Object.fromEntries(Object.keys(s.tables).map((n) => [n, 0]));
   for (let d = 0; d <= s.meta.endDay; d += 1) {
     for (const [n, k] of Object.entries(added[d])) running[n] += k;
-    const statuses = new Map(s.participants.map((p) => [p.id, statusOf(p, d)]));
+    const statuses = new Map(s.participants.map((p) => [p.id, statusFromMilestones(p, d)]));
     out.push({ counts: { ...running }, statuses, events: s.events.filter((e) => e.day === d).length });
   }
   return out;
@@ -188,12 +219,12 @@ test('seeking to a day equals stepping to it, on a sample of days in any order',
     assert.deepEqual(at.statuses, ref[d].statuses, `statuses on day ${d}`);
     assert.equal(at.events.length, ref[d].events, `events on day ${d}`);
   }
-  // and a second replay stepped forward through every day agrees with the seeks
-  const stepped = createReplay(study);
-  for (let d = 0; d <= 365; d += 1) {
-    const s = stepped.at(d);
-    if (sample.includes(d)) assert.deepEqual(s.counts, replay.at(d).counts, `day ${d}`);
-  }
+  // the reference's statuses are not trivially the same everywhere: every status shows up over the
+  // year, but 'enrolled', since datasim randomizes on the enrollment day
+  assert.ok(study.participants.every((p) => p.enrollDay === p.randDay));
+  const seen = new Set();
+  for (const r of ref) for (const v of r.statuses.values()) seen.add(v);
+  assert.deepEqual([...seen].sort(), ['completed', 'died', 'on-treatment', 'screen-failed', 'screening', 'waiting', 'withdrew']);
 });
 
 test('the adapter is deterministic', () => {
@@ -208,15 +239,20 @@ test('trimming is reported: tables, the event log, and the one relinked parent',
   const info = study.meta.sourceInfo;
   assert.equal(info.rowLimit, 3000);
   for (const t of prebuilt.tables) {
+    const who = new Set(t.records.map((r) => eventPath(r.event_id).participant).filter((x) => x !== null));
+    const dates = t.records.map((r) => r.entered_dt).sort();
     assert.deepEqual(info.tables[t.id], {
       rowsTotal: t.rows_total,
       records: t.records.length,
       rows: t.records.length,
       trimmed: prebuilt.trimmed.includes(t.id),
+      participants: who.size,
+      lastEntered: dates.length ? dates[dates.length - 1] : null,
     });
   }
-  assert.deepEqual(info.tables.Raw_LB, { rowsTotal: 16354, records: 3000, rows: 3000, trimmed: true });
-  assert.deepEqual(info.tables.Raw_DATACHG, { rowsTotal: 11576, records: 3000, rows: 3000, trimmed: true });
+  // datasim kept the first rows in id order, so the trimmed tables hold the earliest participants only
+  assert.deepEqual(info.tables.Raw_LB, { rowsTotal: 16354, records: 3000, rows: 3000, trimmed: true, participants: 19, lastEntered: '2024-10-14' });
+  assert.deepEqual(info.tables.Raw_DATACHG, { rowsTotal: 11576, records: 3000, rows: 3000, trimmed: true, participants: 26, lastEntered: '2024-12-29' });
   assert.deepEqual(info.eventLog, { rowsTotal: 34835, records: 12512, kept: 12512, trimmed: true });
   assert.deepEqual(info.droppedRows, {});
   assert.equal(info.droppedRowsTotal, 0);
@@ -225,7 +261,17 @@ test('trimming is reported: tables, the event log, and the one relinked parent',
   assert.deepEqual(info.skippedTables, []);
   assert.equal(info.participantsKeptOngoing, 0);
   assert.equal(info.participantsScreeningWithoutDecision, 0);
-  assert.deepEqual(info.adjusted, { screenDayToSiteOpen: 0, enrollDayToScreenDay: 0, randDayToEnrollDay: 0, endDayToLastMilestone: 0 });
+  assert.equal(info.participantsDecisionWithoutDay, 0);
+  assert.equal(info.enrollValuesUnread, 0);
+  assert.equal(info.enteredDatesCut, 0);
+  assert.equal(info.parentsCycle, 0);
+  assert.deepEqual(info.adjusted, {
+    screenDayToSiteOpen: 0,
+    enrollDayToScreenDay: 0,
+    enrollDayFromRandomization: 0,
+    randDayToEnrollDay: 0,
+    endDayToLastMilestone: 0,
+  });
   // datasim files the fatal adverse event under the death, which comes later; it hangs from the participant instead
   assert.equal(info.parentsLater, 1);
   const relinked = study.events.filter((e) => e.sourceParent !== undefined);
@@ -309,4 +355,138 @@ test('options: a title, and monthly snapshots', () => {
   assert.deepEqual(monthlyDays('2024-01-15', 60), [17, 46]);
   assert.deepEqual(monthlyDays('bad', 60), []);
   assert.equal(study.meta.title, 'DS-001 (datasim 0.1.0, seed 1)');
+});
+
+/** A copy of the vendored study with some table records changed. */
+function withTables(change) {
+  return { ...prebuilt, tables: prebuilt.tables.map((t) => ({ ...t, records: change(t.id, t.records) ?? t.records })) };
+}
+
+test('an earlier as_of: nothing recorded after it decides an outcome', () => {
+  const asOf = '2024-03-31';
+  const s = fromDatasimPrebuilt({ ...prebuilt, as_of: asOf });
+  assert.deepEqual(validateStudy(s), []);
+  assert.equal(s.meta.endDay, 90);
+  const by = new Map(s.participants.map((p) => [p.id, p]));
+  // S0002's screen failure (enroll_dt 2024-04-03) and S0013's enrollment (2024-04-21) come after as_of
+  for (const id of ['S0002', 'S0013']) {
+    const p = by.get(id);
+    assert.equal(p.outcome, 'ongoing', id);
+    assert.equal(p.enrollDay, null, id);
+    assert.equal(p.endDay, null, id);
+  }
+  // every decision is one whose row was entered and dated by as_of
+  const decided = (pred) => subjects(raw.Raw_ENROLL, (r) => pred(r) && r.entered_dt <= asOf && r.enroll_dt <= asOf);
+  const ids = (pred) => new Set(s.participants.filter(pred).map((p) => p.id));
+  assert.deepEqual(ids((p) => p.outcome === 'screen-failed'), decided((r) => r.enrollyn === 'N'));
+  assert.deepEqual(ids((p) => p.enrollDay !== null), decided((r) => r.enrollyn === 'Y'));
+  for (const p of s.participants) {
+    for (const d of [p.screenDay, p.enrollDay, p.randDay, p.endDay]) if (d !== null) assert.ok(d <= 90, `${p.id} ${d}`);
+  }
+  const end = createReplay(s).at(90);
+  assert.equal(end.statusCounts['screen-failed'], 13);
+  assert.equal(s.meta.sourceInfo.participantsDecisionWithoutDay, 0);
+});
+
+test('a screening decision with no day in the study leaves the participant screening, and is counted', () => {
+  // S0002's Raw_ENROLL row loses its date and its enrollment event, and names the participant event instead
+  const enrollment = 'study/site:8/participant:2/enrollment:1';
+  const cut = withTables((id, records) =>
+    id === 'Raw_ENROLL' ? records.map((r) => (r.subjid === 'S0002' ? { ...r, enroll_dt: null, event_id: 'study/site:8/participant:2' } : r)) : null,
+  );
+  cut.event_log = { ...prebuilt.event_log, records: prebuilt.event_log.records.filter((e) => e.event_id !== enrollment) };
+  const s = fromDatasimPrebuilt(cut);
+  assert.deepEqual(validateStudy(s), []);
+  const p = s.participants.find((x) => x.id === 'S0002');
+  assert.equal(p.outcome, 'ongoing');
+  assert.equal(p.endDay, null);
+  assert.equal(s.meta.sourceInfo.participantsDecisionWithoutDay, 1);
+});
+
+test('an enrolled participant with no enrollment day takes the randomization day', () => {
+  const s0014 = 'study/site:1/participant:14';
+  const cut = withTables((id, records) => (id === 'Raw_ENROLL' ? records.filter((r) => r.subjid !== 'S0014') : null));
+  cut.event_log = {
+    ...prebuilt.event_log,
+    records: prebuilt.event_log.records.filter((e) => !(e.event_id === `${s0014}/enrollment:1`)),
+  };
+  const s = fromDatasimPrebuilt(cut);
+  assert.deepEqual(validateStudy(s), []);
+  const p = s.participants.find((x) => x.id === 'S0014');
+  const rand = raw.Raw_Randomization.find((r) => r.subjid === 'S0014');
+  assert.equal(p.enrollDay, dayOfDate(s, rand.rgmn_dt));
+  assert.equal(p.randDay, p.enrollDay);
+  assert.equal(s.meta.sourceInfo.adjusted.enrollDayFromRandomization, 1);
+});
+
+test('enrollyn may say Yes or No in any case; anything else falls back to randomization', () => {
+  const spelled = fromDatasimPrebuilt(
+    withTables((id, records) => (id === 'Raw_ENROLL' ? records.map((r, i) => ({ ...r, enrollyn: (r.enrollyn === 'Y' ? ['Yes', 'y', ' YES '] : ['No', 'n', 'NO'])[i % 3] })) : null)),
+  );
+  assert.deepEqual(spelled.participants, study.participants);
+  assert.equal(spelled.meta.sourceInfo.enrollValuesUnread, 0);
+
+  const unread = fromDatasimPrebuilt(withTables((id, records) => (id === 'Raw_ENROLL' ? records.map((r) => ({ ...r, enrollyn: 'maybe' })) : null)));
+  assert.deepEqual(validateStudy(unread), []);
+  assert.equal(unread.meta.sourceInfo.enrollValuesUnread, 100);
+  const counts = Object.fromEntries(OUTCOMES.map((o) => [o, unread.participants.filter((p) => p.outcome === o).length]));
+  // the 68 randomized keep their outcomes; the 32 not randomized are still screening
+  assert.deepEqual(counts, { ongoing: 33, 'screen-failed': 0, completed: 56, withdrew: 10, died: 1 });
+  assert.equal(unread.meta.sourceInfo.participantsScreeningWithoutDecision, 32);
+});
+
+test('an entered_dt written as a timestamp keeps its row, cut to the date', () => {
+  const s = fromDatasimPrebuilt(withTables((id, records) => (id === 'Raw_AE' ? records.map((r) => ({ ...r, entered_dt: `${r.entered_dt}T00:00:00Z` })) : null)));
+  assert.deepEqual(validateStudy(s), []);
+  assert.equal(s.tables.Raw_AE.rows.length, raw.Raw_AE.length);
+  assert.deepEqual(s.tables.Raw_AE.rows, study.tables.Raw_AE.rows);
+  assert.equal(s.meta.sourceInfo.droppedRows.Raw_AE, undefined);
+  assert.equal(s.meta.sourceInfo.enteredDatesCut, raw.Raw_AE.length);
+  // a timestamp after as_of still drops the row
+  const late = fromDatasimPrebuilt(withTables((id, records) => (id === 'Raw_AE' ? records.map((r, i) => (i === 0 ? { ...r, entered_dt: '2025-01-02T00:00:00Z' } : r)) : null)));
+  assert.equal(late.meta.sourceInfo.droppedRows.Raw_AE, 1);
+});
+
+test('a parent loop in the input is broken, counted, and the study still replays', () => {
+  const records = prebuilt.event_log.records.map((e) => (e.event_id === 'study/site:2' ? { ...e, parent_id: 'study/site:2/participant:36' } : e));
+  const s = fromDatasimPrebuilt({ ...prebuilt, event_log: { ...prebuilt.event_log, records } });
+  assert.deepEqual(validateStudy(s), []);
+  assert.doesNotThrow(() => createReplay(s));
+  assert.equal(s.meta.sourceInfo.parentsCycle, 1);
+  const site = s.events.find((e) => e.id === 'study/site:2');
+  assert.equal(site.parent, 'study');
+  assert.equal(site.sourceParent, 'study/site:2/participant:36');
+  assert.equal(s.events.find((e) => e.id === 'study/site:2/participant:36').parent, 'study/site:2');
+
+  // three in a loop, none on another's path: the first is moved to its path ancestor
+  const events = [
+    { id: 'a', parent: null },
+    { id: 'a/x', parent: 'a/z' },
+    { id: 'a/y', parent: 'a/x' },
+    { id: 'a/z', parent: 'a/y' },
+  ];
+  assert.equal(breakParentLoops(events, () => true), 1);
+  assert.deepEqual(events.map((e) => e.parent), [null, 'a', 'a/x', 'a/y']);
+  // a loop with no ancestor to move to ends at no parent
+  const two = [
+    { id: 'p', parent: 'q' },
+    { id: 'q', parent: 'p' },
+  ];
+  assert.equal(breakParentLoops(two, () => true), 1);
+  assert.deepEqual(two.map((e) => e.parent), [null, 'p']);
+});
+
+test('a site whose active date comes after its participants opens on its own event day', () => {
+  const s = fromDatasimPrebuilt(withTables((id, records) => (id === 'Raw_SITE' ? records.map((r) => (r.event_id === 'study/site:1' ? { ...r, site_active_dt: '2024-06-01' } : r)) : null)));
+  assert.deepEqual(validateStudy(s), []);
+  const site = s.sites.find((x) => x.id === '0X001');
+  const event = prebuilt.event_log.records.find((e) => e.event_id === 'study/site:1');
+  assert.equal(site.openDay, dayOfDate(s, event.event_dt));
+  assert.equal(s.meta.sourceInfo.adjusted.screenDayToSiteOpen, 0);
+  // so no screen day moved away from its events
+  const mine = new Map(s.participants.map((p) => [p.id, p]));
+  for (const e of s.events) {
+    if (e.participant !== null) assert.ok(e.day >= mine.get(e.participant).screenDay, e.id);
+    if (e.site !== null) assert.ok(e.day >= s.sites.find((x) => x.id === e.site).openDay, e.id);
+  }
 });
