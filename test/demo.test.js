@@ -29,8 +29,9 @@ function anyContext() {
  * @param {object} opts
  * @param {Array<'ok'|'fail'>} opts.answers  What each fetch does, in turn.
  * @param {boolean} [opts.breakFirstCanvas]  Make the first canvas fail, as a view that cannot mount.
+ * @param {string} [opts.search]  The address's query string, such as '?view=factory'. Left out, the page has no location.
  */
-async function startDemo({ answers, breakFirstCanvas = false }) {
+async function startDemo({ answers, breakFirstCanvas = false, search }) {
   const doc = createFakeDocument();
   const make = doc.createElement.bind(doc);
   let canvasBroken = breakFirstCanvas;
@@ -68,6 +69,7 @@ async function startDemo({ answers, breakFirstCanvas = false }) {
       });
     },
   };
+  if (search !== undefined) doc.defaultView.location = { search };
   const before = globalThis.document;
   globalThis.document = doc;
   try {
@@ -83,6 +85,7 @@ async function startDemo({ answers, breakFirstCanvas = false }) {
     fetches,
     note: () => one('demo-data-note').textContent,
     picker: () => host.byClass('demo-picker')[0].value,
+    viewPicker: () => host.byClass('demo-picker')[1].value,
     readout: () => one('demo-readout').textContent,
     playLabel: () => one('demo-play').textContent,
     async answer() {
@@ -303,4 +306,39 @@ test('the Christmas tree mounts from the picker on the datasim study and on the 
   canvas.dispatch('click', { clientX: lb.cx * 2, clientY: (treeWorld.TREE.presentBottom - 4) * 2 });
   assert.equal(page.host.byClass('demo-selection')[0].textContent, 'table: LB.');
   assert.deepEqual(page.doc.forbidden, []);
+});
+
+// ?view=<id> in the address: which view the picker shows and which one is mounted.
+// The factory has a tank per table; the tree has a present per table.
+const MOUNT = { factory: 'sm-factory-plate-tank', tree: 'sm-tree-plate-present' };
+const mounted = (page) => Object.keys(MOUNT).filter((id) => page.host.byClass(MOUNT[id]).length > 0);
+
+for (const [id, tables] of [['factory', 23], ['tree', 23]]) {
+  const index = VIEWS.findIndex((v) => v.view.meta.id === id);
+  test(`?view=${id} opens the ${id} view when the datasim study loads`, async () => {
+    const page = await startDemo({ answers: ['ok'], search: `?view=${id}` });
+    await page.answer();
+    assert.equal(page.picker(), 'datasim');
+    assert.equal(page.viewPicker(), String(index));
+    assert.deepEqual(mounted(page), [id]);
+    assert.equal(page.host.byClass(MOUNT[id]).length, tables);
+  });
+  test(`?view=${id} opens the ${id} view on the fixture when the datasim study fails to load`, async () => {
+    const page = await startDemo({ answers: ['fail'], search: `?view=${id}` });
+    await page.answer();
+    assert.equal(page.picker(), 'fixture');
+    assert.equal(page.viewPicker(), String(index));
+    assert.deepEqual(mounted(page), [id]);
+    assert.equal(page.host.byClass(MOUNT[id]).length, 6);
+  });
+}
+
+test('an unknown ?view= id opens the first view, on either data', async () => {
+  for (const answer of ['ok', 'fail']) {
+    const page = await startDemo({ answers: [answer], search: '?view=nope' });
+    await page.answer();
+    assert.equal(page.viewPicker(), '0', answer);
+    assert.deepEqual(mounted(page), [], `${answer}: neither the factory nor the tree is mounted`);
+    assert.equal(page.host.byClass('sm-classic-key').length > 0, true, `${answer}: the first view (classic) is mounted`);
+  }
 });

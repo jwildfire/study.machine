@@ -25,7 +25,7 @@ test('anything else keeps the first view', () => {
 test('the front page cards link to the demo on a real view, with a real preview gif', () => {
   const html = readFileSync(`${ROOT}index.html`, 'utf8');
   const cards = [...html.matchAll(/<a\b[^>]*\bhref="(demo\/\?view=[^"]*)"[^>]*>([\s\S]*?)<\/a>/g)];
-  assert.ok(cards.length >= 6, 'at least the six views have cards');
+  assert.deepEqual(cards.map((c) => c[1].slice('demo/?view='.length)), ids, 'one card per view, in picker order');
   for (const [, href, inner] of cards) {
     const id = href.slice('demo/?view='.length);
     assert.ok(ids.includes(id), `${href} names a view in VIEWS`);
