@@ -1101,14 +1101,16 @@ export function routeOf(world, participantId, day) {
  * @param {ReturnType<typeof buildWorld>} world
  * @param {string} table
  * @param {number} day
+ * @param {number} [skip=0]  Rows to step back over from the latest, such as the rows
+ *   still in flight, so the row shown is the latest of those counted.
  * @returns {?{day: number, columns: string[], values: Array<*>}}
  */
-export function latestRow(world, table, day) {
+export function latestRow(world, table, day, skip = 0) {
   const index = world.tableRows.get(table);
   const t = world.study.tables[table];
   if (!index || !t) return null;
-  const k = countUpTo(index.days, day);
-  if (k === 0) return null;
+  const k = countUpTo(index.days, day) - Math.max(0, skip);
+  if (k <= 0) return null;
   return { day: index.days[k - 1], columns: t.columns.slice(), values: t.rows[index.rows[k - 1]].slice() };
 }
 
@@ -1177,8 +1179,10 @@ export function fairOrder(items, groupOf, subOf, turn = 0) {
 /**
  * Which of a day's rows fly as marks, in a fair order by node and table:
  * rows while fewer than `max` marks are in flight, and the followed
- * participant's rows while fewer than `maxMine` of theirs are. The rest go
- * straight onto their bars.
+ * participant's rows while fewer than `maxMine` of theirs are, never more
+ * than `max + maxMine` in all (marks already in flight can turn into the
+ * followed participant's when someone new is followed). The rest go straight
+ * onto their bars.
  *
  * @param {ReadonlyArray<{participant: ?string, node: string, table: string}>} entries  From `rowsEntering`.
  * @param {number} already      Marks already in flight, the followed participant's included.
@@ -1191,6 +1195,7 @@ export function marksToSend(entries, already, followId, caps) {
   let m = caps.mine ?? 0;
   let n = Math.max(0, already - m);
   for (const entry of fairOrder(entries, (e) => e.node, (e) => e.table, caps.turn ?? 0)) {
+    if (n + m >= caps.max + caps.maxMine) break;
     const mine = followId != null && entry.participant === followId;
     if (mine ? m >= caps.maxMine : n >= caps.max) continue;
     out.push({ entry, mine });

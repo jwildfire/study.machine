@@ -889,3 +889,93 @@ test('the first day can be given, and a day past either end is clamped', () => {
   assert.match(m.chart.getAttribute('aria-label'), /^Flow chart, day 0 /);
   m.handle.destroy();
 });
+
+// --- mends after review ----------------------------------------------------------------
+
+test('a hidden snapshot tick goes back to where it starts, so a day never depends on the days before it', () => {
+  const chartAt = (days) => {
+    const m = mounted(tinyStudy());
+    for (const d of days) m.handle.setDay(d);
+    const out = snapshotOf(m.chart);
+    m.handle.destroy();
+    return out;
+  };
+  // day 4 is before the fixture's first snapshot; day 100 is after it
+  const straight = chartAt([4]);
+  assert.deepEqual(chartAt([100, 4]), straight);
+  const m = mounted(tinyStudy());
+  m.handle.setDay(100);
+  m.handle.setDay(4);
+  for (const l of m.host.byClass('sm-flow-snap')) {
+    assert.equal(l.getAttribute('visibility'), 'hidden');
+    assert.equal(l.getAttribute('y1'), String(LAYOUT.barBase));
+    assert.equal(l.getAttribute('y2'), String(LAYOUT.barBase));
+  }
+  m.handle.destroy();
+});
+
+test('marks in flight never pass both caps together, even when follow turns some into the followed participant\'s', () => {
+  const rows = rowsEntering(datasimWorld, datasimWorld.rowsByDay.reduce((best, r, d) => (r.length > datasimWorld.rowsByDay[best].length ? d : best), 0));
+  const caps = { max: MAX_MARKS, maxMine: MAX_MINE_MARKS };
+  // 70 of the 200 already in flight became the followed participant's: none more may fly
+  assert.equal(marksToSend(rows, MAX_MARKS + MAX_MINE_MARKS, 'nobody', { ...caps, mine: 70 }).length, 0);
+  // 70 of 100: at most 100 more
+  assert.ok(marksToSend(rows, 100, 'nobody', { ...caps, mine: 70 }).length <= MAX_MARKS + MAX_MINE_MARKS - 100);
+  // on the chart: follow the participant with the most rows mid-flight, then step on
+  const day = 123;
+  const per = new Map();
+  for (const r of datasimWorld.rowsByDay[day]) if (r.participant) per.set(r.participant, (per.get(r.participant) || 0) + 1);
+  const top = Array.from(per).sort((a, b) => b[1] - a[1])[0][0];
+  const m = mounted(datasim, { reducedMotion: false });
+  m.handle.setDay(day - 1);
+  m.handle.setDay(day);
+  m.handle.follow(top);
+  m.handle.setDay(day + 1);
+  assert.ok(m.host.byClass('sm-flow-mark').length <= MAX_MARKS + MAX_MINE_MARKS, `${m.host.byClass('sm-flow-mark').length} marks in flight`);
+  m.handle.destroy();
+});
+
+test('ghosts fade by fill-opacity, so the follow fade still applies, and follow re-marks the ghosts in flight', () => {
+  const day = datasimWorld.rowsByDay.findIndex((_, d) => d > 50 && ghostsFor(datasimWorld, datasimReplay.at(d).events, MAX_GHOSTS, d).length > 0);
+  const who = ghostsFor(datasimWorld, datasimReplay.at(day).events, MAX_GHOSTS, day)[0].participant;
+  const m = mounted(datasim, { reducedMotion: false });
+  m.handle.setDay(day - 1);
+  m.handle.setDay(day);
+  m.advance(16);
+  m.advance(100);
+  const ghosts = m.host.byClass('sm-flow-ghost');
+  assert.ok(ghosts.length > 0);
+  for (const g of ghosts) {
+    assert.equal(g.getAttribute('opacity'), null, 'no opacity attribute for the stylesheet to override');
+    assert.ok(Number(g.getAttribute('fill-opacity')) < 1);
+  }
+  assert.equal(m.host.byClass('sm-flow-ghost-mine').length, 0);
+  m.handle.follow(who);
+  assert.ok(m.host.byClass('sm-flow-ghost-mine').length > 0, 'their ghosts in flight are marked');
+  m.handle.follow(null);
+  assert.equal(m.host.byClass('sm-flow-ghost-mine').length, 0);
+  m.handle.destroy();
+});
+
+test('while marks fly, a table card counts, shares and shows only the rows that have landed', () => {
+  const day = 200;
+  const state = datasimReplay.at(day);
+  const scene = sceneAt(datasimWorld, state);
+  const table = 'Raw_AE';
+  const p = datasim.participants.find((x) => rowsOf(datasimWorld, table, x.id, day) > 0);
+  const all = state.counts[table];
+  // everything still in flight: nothing counted, nothing theirs, no row to show
+  const none = cardModel(datasimWorld, state, scene, { kind: 'table', id: table }, { follow: p.id, inFlight: new Map([[table, all]]) });
+  const text = none.lines.map((l) => l.join(' ')).join('\n');
+  assert.match(text, new RegExp(`rows 0 by ${state.date} \\(${fmt(all)} arriving\\)`));
+  assert.match(text, new RegExp(`0 of them belong to ${p.id}`));
+  assert.equal(none.row, null);
+  assert.match(text, /No rows yet\./);
+  // two in flight: the row shown is the latest of the rows counted
+  const two = cardModel(datasimWorld, state, scene, { kind: 'table', id: table }, { inFlight: new Map([[table, 2]]) });
+  const t = datasim.tables[table];
+  const want = latestRow(datasimWorld, table, day, 2);
+  assert.deepEqual(two.row.pairs.map((x) => x[1]), want.values.slice(0, 12).map((v) => (v == null ? '' : String(v))));
+  const index = datasimWorld.tableRows.get(table);
+  assert.deepEqual(want.values, t.rows[index.rows[all - 3]]);
+});

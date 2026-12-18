@@ -238,6 +238,9 @@ export function mount(el, study, options = {}) {
         o.snap.setAttribute('y2', sy);
         o.snap.setAttribute('visibility', 'visible');
       } else {
+        // back to where it starts, so a day's chart never depends on the days shown before it
+        o.snap.setAttribute('y1', at1(LAYOUT.barBase));
+        o.snap.setAttribute('y2', at1(LAYOUT.barBase));
         o.snap.setAttribute('visibility', 'hidden');
       }
       const mine = followId !== null ? `, ${fmt(theirs)} of them ${followId}'s` : '';
@@ -579,7 +582,8 @@ export function mount(el, study, options = {}) {
       const [x, y] = alongPolyline([g.a, g.b], ease(u));
       g.el.setAttribute('cx', at1(x));
       g.el.setAttribute('cy', at1(y));
-      g.el.setAttribute('opacity', at1(1 - u * 0.8));
+      // fill-opacity, not opacity: the stylesheet's fade while someone is followed sets opacity
+      g.el.setAttribute('fill-opacity', at1(1 - u * 0.8));
       keepG.push(g);
     }
     ghosts = keepG;
@@ -620,7 +624,7 @@ export function mount(el, study, options = {}) {
         fill: statusColor(person.status, palette),
       });
       fig.fly.appendChild(el);
-      ghosts.push({ el, a: [a.x, a.y], b: [n.x, n.y], t0: null, dur: DURATIONS.ghost });
+      ghosts.push({ el, a: [a.x, a.y], b: [n.x, n.y], t0: null, dur: DURATIONS.ghost, participant: g.participant });
     }
     for (const e of state.events) {
       const k = world.nodeOf.get(e.id);
@@ -695,6 +699,7 @@ export function mount(el, study, options = {}) {
       if (destroyed) return;
       followId = participantId != null && world.participantsById.has(participantId) ? participantId : null;
       for (const m of marks) toggleClass(m.el, 'sm-flow-mark-mine', followId !== null && m.participant === followId);
+      for (const g of ghosts) toggleClass(g.el, 'sm-flow-ghost-mine', followId !== null && g.participant === followId);
       render();
     },
     on(type, fn) {

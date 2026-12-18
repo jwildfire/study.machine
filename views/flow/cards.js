@@ -184,13 +184,17 @@ export function cardModel(world, state, scene, hit, options = {}) {
       const landed = Math.max(0, (state.counts[hit.id] || 0) - arriving);
       const onWay = arriving > 0 ? ` (${fmt(arriving)} arriving)` : '';
       lines.push(['rows', `${fmt(landed)} by ${state.date}${onWay}, ${fmt(state.totals[hit.id] || 0)} in the study`]);
-      if (follow != null) lines.push(['', `${fmt(rowsOf(world, hit.id, follow, day))} of them belong to ${follow}, the participant followed.`]);
+      if (follow != null) {
+        const theirs = Math.min(landed, rowsOf(world, hit.id, follow, day));
+        lines.push(['', `${fmt(theirs)} of them belong to ${follow}, the participant followed.`]);
+      }
       const writers = Array.from(world.sources.values())
         .filter((s) => s.tables.has(hit.id))
         .map((s) => s.name);
       lines.push(['written from', list(writers)]);
       lines.push(['columns', `${t.columns.length}: ${t.columns.join(', ')}`]);
-      const latest = latestRow(world, hit.id, day);
+      // the latest of the rows counted, stepping back over those still in flight
+      const latest = latestRow(world, hit.id, day, arriving);
       if (latest) {
         const pairs = latest.columns.slice(0, ROW_COLUMNS).map((c, i) => [c, cellText(latest.values[i])]);
         row = { caption: `latest row, entered ${dayText(study, latest.day)}`, pairs, more: Math.max(0, latest.columns.length - ROW_COLUMNS) };
