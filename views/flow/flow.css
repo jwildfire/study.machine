@@ -1,0 +1,325 @@
+/* The flow chart view. The host page links this file next to core/stage.css.
+   The chart is an SVG in stage units (960 x 600): the stage scales the whole
+   box, so nothing here listens for the window's size. Every rule is scoped to
+   the view's own sm-flow- classes. Status and table colors are set from
+   core/palette.js by the script; the chart's own neutrals are here, chosen to
+   sit quietly on the stage's dark background. */
+
+.sm-flow-layer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 960px;
+  height: 600px;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+
+.sm-flow-svg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 960px;
+  height: 600px;
+  display: block;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* text: a halo of the background behind each label keeps lines from crossing it */
+.sm-flow-text {
+  fill: #c9ced6;
+  stroke: #1c1f25;
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  paint-order: stroke;
+  pointer-events: none;
+}
+
+.sm-flow-text-heading {
+  font-weight: 600;
+  fill: #f6f3ea;
+}
+
+.sm-flow-text-small {
+  fill: #8f99a5;
+}
+
+.sm-flow-text-count {
+  font-weight: 600;
+  fill: #f6f3ea;
+  font-variant-numeric: tabular-nums;
+}
+
+.sm-flow-text-mine {
+  font-weight: 600;
+  fill: #ffe14d;
+  font-variant-numeric: tabular-nums;
+}
+
+/* structure */
+.sm-flow-track {
+  fill: none;
+  stroke: #4a505a;
+  stroke-width: 1.2;
+}
+
+.sm-flow-notch {
+  stroke: #8f99a5;
+  stroke-width: 1.2;
+}
+
+.sm-flow-bracket,
+.sm-flow-axis,
+.sm-flow-leader {
+  fill: none;
+  stroke: #4a505a;
+  stroke-width: 1;
+}
+
+.sm-flow-hit {
+  fill: transparent;
+  stroke: none;
+}
+
+.sm-flow-target {
+  cursor: pointer;
+  outline: none;
+}
+
+.sm-flow-target:focus-visible .sm-flow-hit,
+.sm-flow-target:hover .sm-flow-hit {
+  fill: rgba(246, 243, 234, 0.05);
+  stroke: #ffe36b;
+  stroke-width: 1;
+}
+
+.sm-flow-dot {
+  fill: #1c1f25;
+  stroke: #8f99a5;
+  stroke-width: 1.2;
+  transition: fill 0.25s, stroke 0.25s;
+}
+
+.sm-flow-live .sm-flow-dot {
+  fill: #3a3f48;
+  stroke: #f6f3ea;
+}
+
+.sm-flow-theirs .sm-flow-dot {
+  stroke: #ffe14d;
+  stroke-width: 2;
+}
+
+/* links: thin and quiet, brighter while rows travel or when hovered */
+.sm-flow-link {
+  fill: none;
+  stroke: #2f343c;
+  stroke-width: 0.8;
+  transition: stroke 0.3s;
+}
+
+.sm-flow-link.sm-flow-live {
+  stroke: #5b6470;
+}
+
+.sm-flow-hovering .sm-flow-link {
+  stroke: #262a31;
+}
+
+.sm-flow-hovering .sm-flow-link.sm-flow-hot,
+.sm-flow-link.sm-flow-hot {
+  stroke: #c9ced6;
+  stroke-width: 1.3;
+}
+
+/* bars */
+.sm-flow-well {
+  fill: #23272e;
+}
+
+.sm-flow-mine {
+  fill: #ffe14d;
+  opacity: 0.9;
+}
+
+.sm-flow-snap {
+  stroke: #f6f3ea;
+  stroke-width: 1;
+  stroke-dasharray: 2 1.5;
+}
+
+/* the cumulative strip */
+.sm-flow-strip-bg {
+  fill: #23272e;
+}
+
+.sm-flow-cum {
+  fill: none;
+  stroke-width: 1.4;
+}
+
+.sm-flow-cum-rows {
+  stroke: #9fc3e8;
+  stroke-width: 1.4;
+}
+
+.sm-flow-cum-enrolled {
+  stroke: #6cd35f;
+  stroke-width: 1.4;
+}
+
+.sm-flow-strip-snap,
+.sm-flow-strip-tick {
+  stroke: #8f99a5;
+  stroke-width: 1;
+}
+
+.sm-flow-now {
+  stroke: #ffe14d;
+  stroke-width: 1.2;
+}
+
+.sm-flow-now-dot {
+  fill: #ffe14d;
+}
+
+/* participants, marks and ghosts */
+.sm-flow-person {
+  cursor: pointer;
+  transition: opacity 0.25s;
+}
+
+.sm-flow-following .sm-flow-person {
+  opacity: 0.18;
+}
+
+.sm-flow-following .sm-flow-person.sm-flow-me {
+  opacity: 1;
+  stroke: #ffe14d;
+  stroke-width: 1.6;
+}
+
+.sm-flow-mark {
+  fill: #c9ced6;
+  pointer-events: none;
+}
+
+.sm-flow-following .sm-flow-mark {
+  opacity: 0.25;
+}
+
+.sm-flow-following .sm-flow-mark.sm-flow-mark-mine,
+.sm-flow-mark-mine {
+  fill: #ffe14d;
+  opacity: 1;
+}
+
+.sm-flow-ghost {
+  pointer-events: none;
+}
+
+.sm-flow-following .sm-flow-ghost {
+  opacity: 0.15;
+}
+
+.sm-flow-following .sm-flow-ghost.sm-flow-ghost-mine {
+  opacity: 0.8;
+}
+
+.sm-flow-route-line {
+  fill: none;
+  stroke: #ffe14d;
+  stroke-width: 2.2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  opacity: 0.75;
+  pointer-events: none;
+}
+
+.sm-flow-spur {
+  stroke: #ffe14d;
+  stroke-width: 1;
+  stroke-dasharray: 3 2;
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+/* the hover and click card */
+.sm-flow-card {
+  position: absolute;
+  z-index: 2;
+  max-width: 340px;
+  max-height: 576px;
+  overflow: hidden;
+  padding: 6px 8px;
+  font: 400 12px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  color: #f6f3ea;
+  background: #23272e;
+  border: 1px solid #4a505a;
+  border-radius: 4px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+  overflow-wrap: anywhere;
+}
+
+.sm-flow-card[hidden] {
+  display: none;
+}
+
+.sm-flow-card:focus {
+  outline: none;
+}
+
+.sm-flow-card-pinned {
+  border-color: #ffe36b;
+}
+
+.sm-flow-card-title {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin-bottom: 3px;
+  font-weight: 600;
+}
+
+.sm-flow-card-tag {
+  font-weight: 400;
+  color: #8f99a5;
+}
+
+.sm-flow-card-line {
+  margin: 2px 0;
+}
+
+.sm-flow-card-key,
+.sm-flow-card-caption {
+  color: #8f99a5;
+}
+
+.sm-flow-card-caption {
+  margin-top: 5px;
+}
+
+.sm-flow-card-row {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0 8px;
+  margin: 2px 0 0;
+  font: 400 11px/1.3 ui-monospace, Menlo, Consolas, monospace;
+}
+
+.sm-flow-card-row dt {
+  color: #8f99a5;
+}
+
+.sm-flow-card-row dd {
+  margin: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sm-flow-dot,
+  .sm-flow-link,
+  .sm-flow-person {
+    transition: none;
+  }
+}
