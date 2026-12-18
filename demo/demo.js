@@ -13,6 +13,7 @@ import { VIEWS } from '../views/index.js';
 import { tinyStudy } from '../test/fixtures/tiny-study.js';
 import { fromDatasimPrebuilt } from '../adapter/datasim.js';
 import { stepClock } from './clock.js';
+import { viewIndexFromSearch } from './view-link.js';
 
 /** The vendored datasim study, on this site's own origin. */
 const DATASIM_URL = new URL('../vendor/datasim/0.1.0/prebuilt.json', import.meta.url);
@@ -89,7 +90,8 @@ function start(host) {
   let playing = false;
   let frameId = null;
   let clock = { lastT: 0, acc: 0 };
-  let viewIndex = 0;
+  // the address may name a view (?view=<id>); read once, used only to pick from VIEWS
+  let viewIndex = viewIndexFromSearch(win.location ? win.location.search : '', VIEWS);
   let handle = null;
   let following = null;
 
@@ -175,6 +177,7 @@ function start(host) {
     { class: 'demo-picker', 'aria-label': 'View', on: { change: () => switchView(Number(picker.value)) } },
     VIEWS.map((entry, i) => h('option', { value: String(i) }, entry.view.meta.name)),
   );
+  picker.value = String(viewIndex);
   const playBtn = h('button', { type: 'button', class: 'demo-play', 'aria-pressed': 'false', on: { click: togglePlay } }, 'Play');
   const speedBtns = SPEEDS.map((s) =>
     h('button', { type: 'button', class: 'demo-speed', 'aria-pressed': 'false', on: { click: () => setSpeed(s.days) } }, s.label),
