@@ -1,0 +1,11 @@
+study.machine
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+The code under core/ is original to this project and contains no third-party code.
+All study data in this repository is made up.
+
+The files under views/classic/ contain code ported and modified from Sim Study
+(https://github.com/jwildfire/sim.study), tag v0.7.2, commit
+57737d1fef7c0abd0bd9ea64dbc6a543912e8074, file ui.js, licensed under the
+Apache License, Version 2.0. See PROVENANCE.md.

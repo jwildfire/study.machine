@@ -1,0 +1,56 @@
+/* The classic view. The host page links this file next to core/stage.css.
+   The canvas needs nothing from here; this styles the row of buttons that lets
+   keyboard and screen-reader users pick a site or a department. It stays out
+   of sight until one of its buttons has focus. */
+
+.sm-classic-keys {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 6px;
+  background: rgba(21, 23, 26, 0.88);
+  font: 14px/1.3 system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: #f6f3ea;
+  clip-path: inset(50%);
+  height: 1px;
+  overflow: hidden;
+}
+
+.sm-classic-keys:focus-within {
+  clip-path: none;
+  height: auto;
+  overflow: visible;
+}
+
+.sm-classic-status {
+  flex: 1 0 100%;
+  margin: 0 0 2px;
+}
+
+.sm-classic-key {
+  font: inherit;
+  color: #f6f3ea;
+  background: #2a2e36;
+  border: 1px solid #3a3f48;
+  border-radius: 4px;
+  padding: 3px 8px;
+  cursor: pointer;
+}
+
+.sm-classic-key[aria-pressed="true"] {
+  background: #f6f3ea;
+  color: #15171a;
+}
+
+.sm-classic-key:focus-visible {
+  outline: 2px solid #ffe36b;
+  outline-offset: 1px;
+}
+
+.sm-stage-vector .sm-stage-canvas {
+  cursor: pointer;
+}

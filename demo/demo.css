@@ -1,0 +1,188 @@
+/* The demo host page. Dark, system fonts only. */
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  background: #15171a;
+  color: #f6f3ea;
+  font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+a {
+  color: #9fc3e8;
+}
+
+.demo-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+  padding: 8px 12px 4px;
+}
+
+.demo-head h1 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.demo-sub {
+  color: #8f99a5;
+  font-weight: 400;
+}
+
+.demo-badge {
+  margin: 0;
+  padding: 2px 8px;
+  border: 1px solid #e8a92a;
+  border-radius: 4px;
+  color: #ffe36b;
+  font-size: 12px;
+}
+
+.demo {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.demo-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 6px 12px;
+  border-bottom: 1px solid #3a3f48;
+}
+
+.demo-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.demo-field > span {
+  color: #8f99a5;
+}
+
+.demo-bar button,
+.demo-bar select,
+.demo-bar input {
+  font: inherit;
+  color: #f6f3ea;
+  background: #2a2e36;
+  border: 1px solid #3a3f48;
+  border-radius: 4px;
+  padding: 3px 8px;
+}
+
+.demo-bar button {
+  cursor: pointer;
+}
+
+.demo-bar button[aria-pressed="true"] {
+  background: #f6f3ea;
+  color: #15171a;
+}
+
+.demo-bar button:focus-visible,
+.demo-bar select:focus-visible,
+.demo-bar input:focus-visible {
+  outline: 2px solid #ffe36b;
+  outline-offset: 1px;
+}
+
+.demo-play {
+  min-width: 5em;
+}
+
+.demo-speeds {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.demo-slider-field {
+  flex: 1 1 200px;
+}
+
+.demo-slider {
+  flex: 1;
+  min-width: 120px;
+  padding: 0;
+}
+
+.demo-jump-day {
+  width: 5em;
+}
+
+.demo-readout {
+  margin: 0;
+  color: #8f99a5;
+  font-variant-numeric: tabular-nums;
+}
+
+.demo-body {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+
+.demo-stage {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+  padding: 8px;
+}
+
+.demo-side {
+  flex: 0 0 360px;
+  overflow: auto;
+  border-left: 1px solid #3a3f48;
+  background: #1c1f25;
+}
+
+.demo-selection,
+.demo-problems {
+  margin: 0;
+  padding: 10px 12px 0;
+}
+
+.demo-problems:empty {
+  display: none;
+}
+
+.demo-problems {
+  color: #e04a3e;
+}
+
+.demo-note {
+  padding: 12px;
+}
+
+@media (max-width: 900px) {
+  html,
+  body {
+    height: auto;
+  }
+
+  .demo-body {
+    flex-direction: column;
+  }
+
+  .demo-stage {
+    flex: none;
+  }
+
+  .demo-side {
+    flex: none;
+    border-left: 0;
+    border-top: 1px solid #3a3f48;
+  }
+}
