@@ -252,8 +252,10 @@ reads only the study object and `createReplay(study)`.
 `views/factory/` is a pixel view (480 x 300, shown at 2x), laid out for that size. It is
 nicknamed "the Rube Goldberg machine". It reads only the study object and `createReplay(study)`.
 
-- The hall: a hopper whose grains stand for people not yet screened, one gate per site down the
-  left wall (lamp red until the site opens, green while it is open), then along the floor the
+- The hall: a hopper whose grains stand for people not yet screened (up to sixty grains; its card
+  gives the exact count), one gate per site down the left wall (lamp red until the site opens,
+  green while it is open; past 45 sites the gates stand in narrower columns side by side, and past
+  315 sites sites share gates), then along the floor the
   front desk, the screening booth, the benches, the turnstile, the bleachers, the visit wheel
   with the lab bench over it, the first-aid hut with its pill dispenser, the deviations podium,
   the pill bottle and the arch, and five bins: screen-failed, completed, withdrew, died, and on
@@ -265,9 +267,11 @@ nicknamed "the Rube Goldberg machine". It reads only the study object and `creat
   each visit, and rest on the benches while screening, in the bleachers while on study, and,
   from the day their outcome is final, in its bin. Where they rest comes from the participant
   record (`outcome`, `endDay`) and their status only, and each keeps one seat for a whole stay.
-  The benches seat 21, the bleachers 90 and a bin 120 (datasim's busiest are 18, 63 and 56).
-  Past that, extra people share the last seat: the counts stay right, but only the first of them
-  can be clicked. When the study is over, the bins are the disposition chart.
+  The benches seat 21 and the bleachers 90. A bin fills four across below its upright plate and
+  two across beside it, so nobody rests under the plate: with the shared palette's names a bin
+  holds 72 to 100, and never fewer than 60 (datasim's busiest are 18, 63 and 56). Past that, extra people share the last seat: the
+  counts stay right, but only the first of them can be clicked. When the study is over, the bins
+  are the disposition chart.
 - Stations, by event type (datasim's type, else the palette's lane name): the hopper for `study`;
   the gates for `site`; the front desk for `participant`; the booth for `screening`, `ie`,
   `baseline` and visits before the enrollment day; the turnstile for `enrollment` and
@@ -282,24 +286,32 @@ nicknamed "the Rube Goldberg machine". It reads only the study object and `creat
 - The database: one tank per raw table, labeled under it by the table name without `Raw_`
   (shortened past 12 characters; the full name is in the card and the accessible label), with
   its count under the name. Plates stand in one row when they all fit, else on two rows, the
-  lower row hanging from its tank by a thin leader. Every row drops as a cartridge from the
+  lower row hanging from its tank by a thin leader; with many tables the names are cut shorter
+  and a plate near the edge moves aside to stay on the stage. Plates stay apart up to about 50
+  tables; past that they may overlap. Every row drops as a cartridge from the
   station that wrote it, down a chute, along the manifold and into its tank on the day it enters
   the study (the table's `dayColumn` date, else its event's day); a site's rows start beside its
   gate. Tanks fill by the log of their rows against the largest table.
 - `setDay` places everything at rest for that day, in any order. When the host steps forward by
   one to three days, each day's walks and cartridges animate in turn, unless motion is reduced.
-  At most 140 cartridges travel at once (plus 40 of the followed participant's), shared fairly
-  across stations and tables; the rest go straight into their tanks, and tank plates and cards
-  count the rows that have landed. At most 40 people start a walk while others still walk (the
-  followed participant always walks); the others go straight to where they rest. A station's
+  At most 700 cartridges travel at once (plus 40 of the followed participant's), shared fairly
+  across stations and tables, and past 300 on their way they all travel twice as fast; the rest
+  go straight into their tanks (on datasim's study every row travels at up to 7 days a second),
+  and tank plates and cards count the rows that have landed. Bin and seat plates and cards count
+  the people who have arrived. At most 300 people start a walk while others still walk; the
+  followed participant and anyone on their way to a bin always walk, and the others go straight
+  to where they rest. Setting the same day again changes nothing and lets what moves run on.
+  The wheel carries riders at its own pace, and the last step into a bin is a quick drop. A station's
   effect plays when a person reaches it (stations that only write rows play on the day's step):
   the booth's lamp, the turnstile, the flask, the hut's siren for an adverse event a row marks
   serious, the podium's flag, the halo, the typing desk, the stamp. Walks and cartridges speed up
   when the host steps quickly. The wheel comes to rest on a quarter turn, and the animation
   frames stop when nothing moves.
 - `follow` fades everyone else, rings the participant in yellow (blinking while things move),
-  draws their latest walk as a yellow trail from their real events, and outlines their
-  cartridges.
+  draws the way they have walked so far today as a yellow trail fading behind them (their whole
+  latest walk once they are at rest), from their real events, and outlines their cartridges.
+  The wheel's boarding step and the hopper's outlet flash white, so the many flashes there do not
+  compete with the follow's yellow.
 - Clicking a person sends `participant` and a tank `table`. Gates, stations, seats and bins show a
   card only. Hover cards and pinned cards sit inside the stage; Escape closes a pinned card. The
   plates over the canvas are buttons, so the keyboard reaches the same cards and selects (gates
