@@ -36,7 +36,7 @@ test('check runs the tests on node 22 in a job named views-check', () => {
   assert.match(src, /^ {2}views-check:\n {4}name: views-check\n/m);
   assert.match(src, /uses: actions\/checkout@v4/);
   assert.match(src, /uses: actions\/setup-node@v4\n {8}with:\n {10}node-version: 22\n/);
-  assert.match(src, /run: node --test test\/\n/);
+  assert.match(src, /run: node --test test\/\*\.test\.js\n/);
   assert.match(src, /push:\n {4}branches: \[main\]\n {2}pull_request:\n {4}branches: \[main\]/);
 });
 

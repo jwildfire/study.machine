@@ -89,7 +89,7 @@ ES modules that way.
 A recent Node (tested with Node 26); nothing to install.
 
 ```sh
-node --test test/
+node --test test/*.test.js
 ```
 
 (`npm test` runs the same.) The tests cover everything that is not drawing: the contract

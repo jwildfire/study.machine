@@ -18,7 +18,7 @@ Where the pages are served from:
 
 ## At test time
 
-None. `node --test test/` reads files from the repository only. There are no dependencies to
+None. `node --test test/*.test.js` reads files from the repository only. There are no dependencies to
 install.
 
 ## In CI (GitHub Actions)
