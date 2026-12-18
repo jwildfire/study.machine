@@ -36,6 +36,15 @@ test('the front page cards link to the demo on a real view, with a real preview 
     assert.equal(attr('width'), '480');
     assert.equal(attr('height'), '300');
     assert.ok((attr('alt') || '').length > 0, `${id} has alt text`);
+    const still = inner.match(/<picture>\s*<source\b[^>]*>/);
+    assert.ok(still, `${id} card wraps its image in a picture with a source`);
+    const sattr = (name) => (still[0].match(new RegExp(`\\s${name}="([^"]*)"`)) || [])[1];
+    assert.equal(sattr('media'), '(prefers-reduced-motion: reduce)');
+    assert.equal(sattr('srcset'), `demo/previews/${id}.png`);
+    assert.ok(inner.indexOf(still[0]) < inner.indexOf(img[0]), `${id} source comes before the img`);
+    const stillFile = `${ROOT}${sattr('srcset')}`;
+    assert.ok(existsSync(stillFile), `${sattr('srcset')} exists`);
+    assert.deepEqual([...readFileSync(stillFile).subarray(0, 8)], [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], `${id} still is a PNG`);
     const file = `${ROOT}${attr('src')}`;
     assert.ok(existsSync(file), `${attr('src')} exists`);
     assert.match(readFileSync(file).subarray(0, 6).toString('latin1'), /^GIF8[79]a$/, `${id} is a GIF`);

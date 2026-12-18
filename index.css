@@ -97,6 +97,10 @@ a {
   outline-offset: 2px;
 }
 
+.gallery-grid picture {
+  display: block;
+}
+
 .gallery-grid img {
   display: block;
   max-width: 100%;
