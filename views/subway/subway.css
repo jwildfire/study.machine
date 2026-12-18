@@ -1,0 +1,194 @@
+/* The subway map view. The host page links this file next to core/stage.css.
+   Positions are in stage pixels (960 x 600): the stage scales the whole box,
+   so nothing here listens for the window's size. Every rule is scoped to the
+   view's own sm-subway- classes. */
+
+.sm-subway-layer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 960px;
+  height: 600px;
+  pointer-events: none;
+  font: 600 16px/1 ui-monospace, "IBM Plex Mono", Menlo, Consolas, monospace;
+}
+
+.sm-subway-plates {
+  position: absolute;
+  inset: 0;
+}
+
+/* a label you can hover, focus or click; centered on its point unless anchored */
+.sm-subway-plate {
+  position: absolute;
+  transform: translateX(-50%);
+  pointer-events: auto;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  margin: 0;
+  padding: 1px 3px;
+  white-space: nowrap;
+  font: 600 9px/1.05 ui-monospace, "IBM Plex Mono", Menlo, Consolas, monospace;
+  color: #15171a;
+  background: rgba(246, 243, 234, 0.92);
+  border: 1px solid #15171a;
+  border-radius: 0;
+  cursor: pointer;
+}
+
+.sm-subway-plate-l {
+  transform: none;
+}
+
+.sm-subway-plate-r {
+  transform: translateX(-100%);
+}
+
+.sm-subway-plate:hover,
+.sm-subway-plate:focus-visible {
+  background: #fff7c2;
+  outline: 2px solid #ffe36b;
+  outline-offset: 0;
+}
+
+.sm-subway-plate-count:empty {
+  display: none;
+}
+
+/* stations show their name only; yards put the count beside the name */
+.sm-subway-plate-yard {
+  flex-direction: row;
+  gap: 4px;
+  color: #4a4f57;
+  background: rgba(246, 243, 234, 0.85);
+  border-color: transparent;
+}
+
+.sm-subway-plate-term {
+  color: #ffffff;
+  background: #15171a;
+  border-color: #15171a;
+}
+
+.sm-subway-plate-term .sm-subway-plate-count {
+  color: #ffcf33;
+}
+
+.sm-subway-plate-platform {
+  background: transparent;
+  border-color: transparent;
+}
+
+.sm-subway-plate-platform .sm-subway-plate-count {
+  padding: 0 2px;
+  color: #8dff7a;
+  background: #15171a;
+}
+
+/* the database's caption, from its point, above the conveyor */
+.sm-subway-caption {
+  position: absolute;
+  white-space: nowrap;
+  font: 700 9px/1 ui-monospace, "IBM Plex Mono", Menlo, Consolas, monospace;
+  letter-spacing: 0.05em;
+  color: #4a4f57;
+}
+
+/* over the empty paper above the end of the line */
+.sm-subway-stamp {
+  position: absolute;
+  right: 16px;
+  top: 8px;
+  padding: 4px 8px;
+  font: 700 12px/1 ui-monospace, "IBM Plex Mono", Menlo, Consolas, monospace;
+  letter-spacing: 0.04em;
+  color: #c23b32;
+  background: rgba(246, 243, 234, 0.95);
+  border: 2px solid #c23b32;
+  transform: rotate(-3deg);
+  opacity: 0.75;
+}
+
+.sm-subway-stamp-fresh {
+  opacity: 1;
+}
+
+.sm-subway-stamp[hidden],
+.sm-subway-card[hidden] {
+  display: none;
+}
+
+/* the hover and click card */
+.sm-subway-card {
+  position: absolute;
+  z-index: 2;
+  max-width: 340px;
+  padding: 6px 8px;
+  font: 400 12px/1.35 ui-monospace, "IBM Plex Mono", Menlo, Consolas, monospace;
+  color: #15171a;
+  background: #f6f3ea;
+  border: 2px solid #15171a;
+  box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+  overflow-wrap: anywhere;
+}
+
+.sm-subway-card:focus {
+  outline: none;
+}
+
+.sm-subway-card-pinned {
+  border-color: #ffe36b;
+}
+
+.sm-subway-card-title {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin-bottom: 3px;
+  font-weight: 700;
+  color: #1f3a6e;
+}
+
+.sm-subway-card-tag {
+  font-weight: 400;
+  color: #555555;
+}
+
+.sm-subway-card-line {
+  margin: 2px 0;
+}
+
+.sm-subway-card-key,
+.sm-subway-card-caption {
+  color: #555555;
+}
+
+.sm-subway-card-caption {
+  margin-top: 5px;
+}
+
+.sm-subway-card-row {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0 8px;
+  margin: 2px 0 0;
+  font-size: 11px;
+}
+
+.sm-subway-card-row dt {
+  color: #555555;
+}
+
+.sm-subway-card-row dd {
+  margin: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sm-subway-layer * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
