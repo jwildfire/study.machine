@@ -7,18 +7,24 @@ touch, and why.
 
 None. `index.html` and `demo/index.html` load only their own files from the same origin. Their
 content security policy (`default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'
-data:; ...`) makes the browser refuse anything else. No fonts, analytics, trackers or network
-calls. The views and core make no network calls and use no storage.
+data:; ...`) makes the browser refuse anything else. No fonts, analytics, trackers or outside
+network calls. The views, core and the adapter make no network calls and use no storage.
+
+The one request a page makes for data: the demo (`demo/demo.js`) fetches
+`vendor/datasim/0.1.0/prebuilt.json` from its own origin, without credentials, and hands it to the
+adapter. For that, `demo/index.html`'s policy adds `connect-src 'self'` and nothing else; every
+other directive is unchanged, and `index.html` keeps the policy above as it was. No new host.
 
 Where the pages are served from:
 
 | Host | Why |
 |---|---|
-| `<owner>.github.io` | GitHub Pages serves the site once `pages.yaml` deploys it: the two pages, `core/`, `views/`, `demo/`, the made-up fixture, `LICENSE`, `NOTICE` and `PROVENANCE.md`. |
+| `<owner>.github.io` | GitHub Pages serves the site once `pages.yaml` deploys it: the two pages, `core/`, `views/`, `demo/`, `adapter/`, `vendor/` (the vendored datasim study), the made-up fixture, `LICENSE`, `NOTICE` and `PROVENANCE.md`. |
 
 ## At test time
 
-None. `node --test test/*.test.js` reads files from the repository only. There are no dependencies to
+None. `node --test test/*.test.js` reads files from the repository only (the datasim tests read
+the vendored `prebuilt.json` from disk). There are no dependencies to
 install.
 
 ## In CI (GitHub Actions)

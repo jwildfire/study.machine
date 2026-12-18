@@ -252,18 +252,19 @@ export function litBuildings(phase, facts = {}) {
   return CAMPUS.filter((b) => campusLit(b.key, phase, facts)).map((b) => b.key);
 }
 
-const CLEANING_TYPES = new Set(['data_entry', 'data_query', 'data_change']);
-const CLEANING_TABLES = new Set(['QUERY', 'DATAENT', 'DATACHG']);
+const CLEANING_TYPES = new Set(['data_entry', 'data_query', 'data_change', 'entry', 'query', 'datachg']);
+const CLEANING_TABLES = new Set(['QUERY', 'DATAENT', 'DATACHG', 'Raw_QUERY', 'Raw_DATAENT', 'Raw_DATACHG']);
 
 /**
  * The facts about a whole study that light buildings:
  *
  * - `cleaning`: whether the study has data cleaning at all: any event of type
- *   `data_entry`, `data_query` or `data_change`, or a `QUERY`, `DATAENT` or
- *   `DATACHG` table. Sim Study lights Data cleaning for a built study when it
+ *   `data_entry`, `data_query` or `data_change` (datasim's `entry`, `query` or
+ *   `datachg`), or a `QUERY`, `DATAENT` or `DATACHG` table (datasim's `Raw_QUERY`,
+ *   `Raw_DATAENT` or `Raw_DATACHG`). Sim Study lights Data cleaning for a built study when it
  *   has those tables, from the first day it runs.
  * - `adverseEvents`: the first day with an adverse event (an event of type
- *   `adverse_event` or a row in `Raw_AE`), or `Infinity`.
+ *   `adverse_event` or datasim's `ae`, or a row in `Raw_AE`), or `Infinity`.
  *
  * @param {object} study
  * @returns {{cleaning: boolean, adverseEvents: number}}
@@ -275,7 +276,7 @@ export function studyFacts(study) {
   for (const e of study.events || []) {
     dayOf.set(e.id, e.day);
     if (CLEANING_TYPES.has(e.type)) cleaning = true;
-    if (e.type === 'adverse_event') adverseEvents = Math.min(adverseEvents, e.day);
+    if (e.type === 'adverse_event' || e.type === 'ae') adverseEvents = Math.min(adverseEvents, e.day);
   }
   const ae = study.tables && Object.hasOwn(study.tables, 'Raw_AE') ? study.tables.Raw_AE : null;
   if (ae) {

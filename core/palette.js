@@ -147,6 +147,7 @@ export const LANE_ORDER = Object.freeze([
   'deviation',
   'data_entry',
   'data_query',
+  'data_change',
   'treatment_end',
   'study_end',
   'death',
@@ -169,6 +170,7 @@ export const LANE_COLORS = Object.freeze({
   deviation: '#d6a0f0',
   data_entry: '#e8d38f',
   data_query: '#f0a35e',
+  data_change: '#cbb26a',
   treatment_end: '#e8a92a',
   study_end: '#5aa9f0',
   death: '#b9bec8',
@@ -186,6 +188,20 @@ export const UI_COLORS = Object.freeze({
   muted: '#8f99a5',
   today: '#ffe14d',
   focus: '#ffe36b',
+});
+
+/**
+ * Lane keys for event types that datasim names differently, by datasim's
+ * event type. A type with no lane color of its own uses its alias's.
+ * @type {Readonly<Record<string, string>>}
+ */
+export const LANE_ALIASES = Object.freeze({
+  ae: 'adverse_event',
+  entry: 'data_entry',
+  query: 'data_query',
+  datachg: 'data_change',
+  pd: 'deviation',
+  lab: 'lab_panel',
 });
 
 /** The value a palette map holds for a name, or undefined; names inherited from Object.prototype are not entries. */
@@ -230,21 +246,26 @@ export function statusName(status, palette = PALETTE) {
 }
 
 /**
- * The color of a raw table, or the fallback.
+ * The color of a raw table, or the fallback. A `Raw_` name with no entry of
+ * its own uses the entry for the name without the prefix.
  * @param {string} table
  * @param {object} [palette=PALETTE]
  * @returns {string}
  */
 export function tableColor(table, palette = PALETTE) {
-  return entry(palette.tables, table) || palette.fallback || FALLBACK_COLOR;
+  let c = entry(palette.tables, table);
+  if (!c && typeof table === 'string' && table.startsWith('Raw_')) c = entry(palette.tables, table.slice(4));
+  return c || palette.fallback || FALLBACK_COLOR;
 }
 
 /**
- * The color of an event lane (event type), or the fallback.
+ * The color of an event lane (event type), or the fallback. A type with no
+ * entry uses the entry of its {@link LANE_ALIASES} lane key, if it has one.
  * @param {string} type
  * @param {object} [palette=PALETTE]
  * @returns {string}
  */
 export function laneColor(type, palette = PALETTE) {
-  return entry(palette.lanes, type) || palette.fallback || FALLBACK_COLOR;
+  const alias = entry(LANE_ALIASES, type);
+  return entry(palette.lanes, type) || (alias && entry(palette.lanes, alias)) || palette.fallback || FALLBACK_COLOR;
 }

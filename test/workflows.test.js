@@ -2,7 +2,7 @@
 // GitHub's own actions, no secrets, no pull_request_target, no self-hosted runners.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -60,19 +60,32 @@ test('pages publishes only the site, not the tests, notes or workflow files', ()
   assert.ok(step, 'a plain shell step assembles the site');
   assert.deepEqual(step[1].trim().split(/\n\s*/), [
     'mkdir -p _site/test/fixtures',
-    'cp -R index.html index.css core views demo LICENSE NOTICE PROVENANCE.md _site/',
+    'cp -R index.html index.css core views demo adapter vendor LICENSE NOTICE PROVENANCE.md _site/',
     'cp test/fixtures/tiny-study.js _site/test/fixtures/',
   ]);
   // what the published pages load must be in the site
-  const site = ['index.html', 'index.css', 'core/', 'views/', 'demo/', 'test/fixtures/tiny-study.js'];
+  const site = ['index.html', 'index.css', 'core/', 'views/', 'demo/', 'adapter/', 'vendor/', 'test/fixtures/tiny-study.js'];
+  const published = (target) => site.some((p) => target === p || target.startsWith(p) || target + 'index.html' === p);
+  const exists = (target) => existsSync(fileURLToPath(new URL('../' + target, import.meta.url)));
   for (const page of ['index.html', 'demo/index.html']) {
     const html = readFileSync(fileURLToPath(new URL('../' + page, import.meta.url)), 'utf8');
     for (const m of html.matchAll(/(?:href|src)="([^"#]+)"/g)) {
       const target = new URL(m[1], 'https://site.example/' + page).pathname.slice(1) || 'index.html';
-      assert.ok(
-        site.some((p) => target === p || target.startsWith(p) || target + 'index.html' === p),
-        `${page} links ${m[1]}, which is not published`,
-      );
+      assert.ok(published(target), `${page} links ${m[1]}, which is not published`);
     }
+  }
+  // what the demo script imports and fetches must be in the site too
+  const demo = 'demo/demo.js';
+  const demoSrc = readFileSync(fileURLToPath(new URL('../' + demo, import.meta.url)), 'utf8');
+  const targets = [
+    ...Array.from(demoSrc.matchAll(/\bfrom\s+'([^']+)'/g), (m) => m[1]),
+    ...Array.from(demoSrc.matchAll(/new URL\('([^']+)', import\.meta\.url\)/g), (m) => m[1]),
+  ];
+  assert.ok(targets.includes('../adapter/datasim.js'));
+  assert.ok(targets.includes('../vendor/datasim/0.1.0/prebuilt.json'));
+  for (const t of targets) {
+    const target = new URL(t, 'https://site.example/' + demo).pathname.slice(1);
+    assert.ok(published(target), `${demo} loads ${t}, which is not published`);
+    assert.ok(exists(target), `${demo} loads ${t}, which is not in the repository`);
   }
 });

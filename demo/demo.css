@@ -148,6 +148,13 @@ a {
   background: #1c1f25;
 }
 
+.demo-data-note {
+  margin: 0;
+  padding: 10px 12px 0;
+  color: #8f99a5;
+  font-size: 12px;
+}
+
 .demo-selection,
 .demo-problems {
   margin: 0;

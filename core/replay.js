@@ -6,6 +6,9 @@
  * Nothing is carried from one call to the next, so jumping straight to a day
  * gives exactly what stepping to it would.
  *
+ * Rows count from their event's day, or, in a table that names a `dayColumn`,
+ * from the date in that column (an empty cell falls back to the event's day).
+ *
  * Cost per call: statuses are a direct function of each participant's
  * milestone days (one pass over participants, which the returned Map needs
  * anyway); row counts and enrollment per site are binary searches in sorted
@@ -47,7 +50,7 @@
  * @module core/replay
  */
 
-import { validateStudy, dateOf } from './study.js';
+import { validateStudy, dateOf, dayOfDate } from './study.js';
 
 /**
  * The study phases, in order.
@@ -211,7 +214,15 @@ export function createReplay(study, options = {}) {
   for (const name of tableNames) {
     const t = study.tables[name];
     const col = t.columns.indexOf(t.eventIdColumn);
-    const days = t.rows.map((r) => eventDay.get(r[col])).filter((d) => d !== undefined);
+    const dayCol = t.dayColumn != null ? t.columns.indexOf(t.dayColumn) : -1;
+    const rowDay = (r) => {
+      if (dayCol >= 0 && r[dayCol] != null) {
+        const d = dayOfDate(study, r[dayCol]);
+        if (Number.isInteger(d)) return d;
+      }
+      return eventDay.get(r[col]);
+    };
+    const days = t.rows.map(rowDay).filter((d) => d !== undefined);
     days.sort((a, b) => a - b);
     rowDays.set(name, days);
     totals[name] = t.rows.length;

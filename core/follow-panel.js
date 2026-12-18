@@ -27,7 +27,7 @@
 
 import { createDom, toggleClass } from './dom.js';
 import { createEmitter } from './emitter.js';
-import { PALETTE, LANE_ORDER, TABLES, statusColor, statusName, tableColor, laneColor } from './palette.js';
+import { PALETTE, LANE_ORDER, LANE_ALIASES, TABLES, statusColor, statusName, tableColor, laneColor } from './palette.js';
 import { dateOf, eventsForParticipant, rowsForEvent, eventById, participantById, siteById } from './study.js';
 import { statusOf } from './replay.js';
 
@@ -53,7 +53,7 @@ export const TIMELINE_DEFAULTS = Object.freeze({
 export function laneOrder(types) {
   const distinct = Array.from(new Set(types));
   const rank = (t) => {
-    const i = LANE_ORDER.indexOf(t);
+    const i = LANE_ORDER.indexOf(Object.hasOwn(LANE_ALIASES, t) && !LANE_ORDER.includes(t) ? LANE_ALIASES[t] : t);
     return i < 0 ? LANE_ORDER.length : i;
   };
   return distinct.sort((a, b) => rank(a) - rank(b) || (a < b ? -1 : a > b ? 1 : 0));

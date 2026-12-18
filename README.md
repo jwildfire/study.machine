@@ -6,7 +6,8 @@ A study (sites, participants, events and the raw tables those events wrote) goes
 A view draws it on a fixed 960 x 600 stage as of any day you pick, forwards or backwards.
 The host page owns the clock, the play controls and a side panel; a view owns only its stage.
 
-All study data in this repository is made up.
+All study data in this repository is simulated (datasim's prebuilt study, in `vendor/`) or made
+up by hand (the test fixture). None of it comes from a real study, site or person.
 
 ## What is here
 
@@ -23,12 +24,14 @@ All study data in this repository is made up.
 | `core/index.js` | The public API in one import. |
 | `views/classic/` | The classic city view: Sim Study's isometric city, ported to the contract (see `PROVENANCE.md`). |
 | `views/index.js` | The list of views a host offers. |
-| `demo/` | A host page: view picker, clock, stage and follow panel, playing the test fixture. |
+| `adapter/datasim.js` | Turns datasim's prebuilt study (`datasim-prebuilt/1`) into a study object. Pure: no DOM, no network. |
+| `vendor/datasim/0.1.0/` | datasim 0.1.0's prebuilt study and license, copied unchanged (see `SOURCE.md` there). |
+| `demo/` | A host page: data picker, view picker, clock, stage and follow panel. |
 | `index.html` | The landing page, linking to the demo. |
 | `test/` | Tests, and a tiny hand-written study used by them (`test/fixtures/tiny-study.js`). |
 | `.github/workflows/` | CI (`check.yaml`, job `views-check`: the tests on Node 22) and the Pages deploy (`pages.yaml`). |
 | `hosts.md` | Every outside host the repository or its CI touches, and why. |
-| `PROVENANCE.md` | Where the classic city comes from, which lines, and what changed. |
+| `PROVENANCE.md` | Where the classic city, the vendored datasim study and the table names come from. |
 
 ## The view contract, in short
 
@@ -66,9 +69,45 @@ panel.setDay(42);
 Pages link `core/stage.css` and `core/follow-panel.css` themselves; the modules never add
 styles or scripts to the page.
 
+## The datasim adapter
+
+`adapter/datasim.js` reads datasim's prebuilt study, an already-parsed object, and returns a study
+object that `validateStudy` accepts:
+
+```js
+import { fromDatasimPrebuilt } from './adapter/datasim.js';
+
+const study = fromDatasimPrebuilt(prebuilt);   // prebuilt: the parsed prebuilt.json
+study.meta.sourceInfo;                         // what was trimmed, dropped or relinked
+```
+
+- Days count from `params.start_dt`; the study ends on `as_of`.
+- Sites are datasim's site events with their `Raw_SITE` row: the id is the site's `pi_number`
+  (the `invid` in other tables), the name its city and country.
+- Participants are the participant events, with their `Raw_SUBJ`, `Raw_ENROLL`,
+  `Raw_Randomization`, `Raw_STUDCOMP` and `Raw_Death` rows. Outcomes: screen failure when
+  `Raw_ENROLL` says not enrolled, died with a death row, completed or withdrew from
+  `Raw_STUDCOMP`, otherwise ongoing. Only rows entered by `as_of` count, so nothing recorded
+  after it decides an outcome.
+- Events are datasim's event log; tables keep datasim's names, columns and values. Each table names
+  `entered_dt` as its day column, so the replay counts a row from the day it reached the database.
+- The prebuilt study is trimmed (two tables and the event log). datasim keeps the first rows in id
+  order, so a trimmed table holds the earliest participants only; `meta.sourceInfo.tables` says how
+  many participants and through which entry date.
+- The adapter never throws on missing or stray rows and events: it drops or relinks them, and
+  counts each case in `meta.sourceInfo`. It throws a `TypeError` only when the input is not a
+  datasim prebuilt study with usable start and as-of dates.
+- The palette and the classic city also accept datasim's `Raw_` table names and event types (`entry`, `query`, `datachg`, `ae`, ...).
+
+The comments in `adapter/datasim.js` give every rule.
+
 ## Running the demo
 
-The demo page lives in `demo/`. It plays the made-up test fixture with the classic view, a
+The demo page lives in `demo/`. Its data picker offers datasim 0.1.0's study (seed 1, 100
+participants, the default) and the made-up test fixture (8 participants). The datasim study is
+fetched from the site's own copy in `vendor/`, run through the adapter and replayed; if it cannot
+be loaded, or a view cannot show it, the page says which and plays the fixture. A note on the
+page says the data is simulated and what was trimmed. The study plays with the classic view, a
 clock (play, pause, 1, 7 or 30 days a second, a day slider and jump to a day) and the follow
 panel. Clicking a site follows its first participant; picking a participant or an event in the
 panel outlines their site in the city.
@@ -96,13 +135,17 @@ node --test test/*.test.js
 checks, study validation, the replay (seeking to a day equals stepping to it), the stage
 arithmetic, the DOM helper's refusals, the follow panel's logic and DOM, and the classic view's
 layout, lit buildings, hit test and mount contract, using a tiny stand-in document and a
-recording canvas instead of a browser. Source checks hold core, the views, the demo, the pages
-and the workflow files to the rules below.
+recording canvas instead of a browser. The datasim tests run the adapter, the replay and the follow
+panel on the vendored study (read from disk) and check the vendored files against their sha256
+values. The demo's data choice runs on the stand-in document with a stub fetch. Source checks hold
+core, the views, the adapter, the demo, the pages and the workflow files to the rules below.
 
 ## Rules the code keeps
 
 - Views and core modules touch only the element they are given.
-- No network, storage, cookies, `eval`, `new Function`, string timers or dynamic imports.
+- No network, storage, cookies, `eval`, `new Function`, string timers or dynamic imports. The one
+  exception is the demo host page, which fetches the vendored datasim study from its own origin.
+- The adapter is pure: no DOM, no network, no clock or randomness.
 - Text from data goes in as text, never as HTML.
 - No ids, no globals, no document-level queries: a view can be mounted several times on one page.
 - Every HTML page carries a strict content security policy and has no inline script or style.
@@ -110,4 +153,5 @@ and the workflow files to the rules below.
 ## License
 
 Apache-2.0. See `LICENSE` and `NOTICE`. The classic city is ported from Sim Study under the same
-license; `PROVENANCE.md` records the source and the changes.
+license; `PROVENANCE.md` records the source and the changes. The files in `vendor/datasim/0.1.0/`
+are copied unchanged from datasim v0.1.0, also Apache-2.0.

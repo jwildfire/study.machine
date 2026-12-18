@@ -1,6 +1,7 @@
 # Provenance
 
-Most of this repository is original. One part is ported from another open-source project.
+Most of this repository is original. One part is ported from another open-source project, and one
+data file is copied from another.
 
 ## The classic city (`views/classic/`)
 
@@ -96,3 +97,26 @@ or text.
   buttons has focus it shows over the bottom of the city, covering part of the picture.
 - **Left out.** The open-query count on the Data cleaning label, and everything in `ui.js` outside
   the city (study chooser, scenarios, training, charts, panels, ticker, storage, network calls).
+
+## The vendored datasim study (`vendor/datasim/0.1.0/`)
+
+`vendor/datasim/0.1.0/prebuilt.json` and `vendor/datasim/0.1.0/LICENSE.md` are copied unchanged
+from datasim's public repository (https://github.com/jwildfire/datasim), tag v0.1.0, under the
+Apache License, Version 2.0. `vendor/datasim/0.1.0/SOURCE.md` gives the commit, the path of each
+file at that commit and its sha256; `test/vendor.test.js` checks that the files still match.
+The study in `prebuilt.json` is simulated.
+
+The adapter (`adapter/datasim.js`) that reads it is original to this repository.
+
+## Table names
+
+The study object keeps the raw table names of the data it is given; nothing here invents them.
+
+- The 23 tables datasim writes come from datasim's public repository
+  (https://github.com/jwildfire/datasim, tag v0.1.0). datasim names them `Raw_<name>`
+  (`Raw_AE`, `Raw_SUBJ`, `Raw_ENROLL`, ...), and the adapter keeps those names. The palette in
+  `core/palette.js` lists the same 23 tables by their short names (`SUBJ`, `ENROLL`, ...; `Raw_AE`
+  as it is).
+- The palette and the classic city also accept datasim's `Raw_` names and event types: a `Raw_` table with no entry of its own uses the entry without the prefix, and datasim's event types `ae`, `entry`, `query`, `datachg`, `pd` and `lab` use the lane of `adverse_event`, `data_entry`, `data_query`, `data_change`, `deviation` and `lab_panel`.
+- The palette also lists two planned tables, `BURDEN` and `SDRWORKLOAD`, that datasim v0.1.0
+  does not write.
