@@ -12,7 +12,7 @@
  */
 
 import { PALETTE, statusColor, tableColor, UI_COLORS } from '../../core/palette.js';
-import { HALL, WHEEL, AREAS, STATIONS, hash01, tankLevel, binBox, BINS } from './world.js';
+import { HALL, WHEEL, AREAS, STATIONS, hash01, tankLevel, binBox } from './world.js';
 
 /**
  * The factory's own colors: the hall, its metal, wood, paper and lamps.
@@ -417,7 +417,7 @@ function along(points, step) {
  * @param {number} [frame.time=0]     Seconds, for effects that flicker while they run.
  * @param {?string} [frame.follow]    The participant followed.
  * @param {boolean} [frame.ringOn=true]  Whether the followed participant's ring shows on this frame (it blinks while things move).
- * @param {Array<{x: number, y: number}>} [frame.trail]  The followed participant's latest walk.
+ * @param {Array<{x: number, y: number}>} [frame.trail]  The followed participant's walk so far, oldest point first.
  * @param {number} [frame.flash=0]    The camera flash over the basement, while above 0.
  * @param {?{x: number, y: number, w: number, h: number}} [frame.hover]  An outline round what the pointer is on.
  * @param {object} [palette=PALETTE]
@@ -441,11 +441,11 @@ export function paintDynamic(c, world, frame, palette = PALETTE) {
   // gates: the lamp is green while the site is open, and its door stands open; a bar lights as it opens
   world.gates.forEach((g, i) => {
     const open = scene.gates[i].open;
-    R(c, g.x + 11, g.y + 1, 2, Math.min(2, Math.max(1, g.h - 1)), open ? COL.green : COL.red);
+    R(c, g.x + Math.max(0, g.w - 3), g.y + 1, Math.min(2, g.w), Math.min(2, Math.max(1, g.h - 1)), open ? COL.green : COL.red);
     if (open && g.h >= 6) R(c, g.x + 3, g.y + 4, 7, g.h - 5, COL.doorOpen);
     if (on(fx, `gate:${g.id}`)) R(c, g.x, g.y - 1, g.w, 1, COL.yellow);
   });
-  if (on(fx, 'study')) R(c, 22, 40, 1, 14, COL.yellow);
+  if (on(fx, 'study')) R(c, 22, 40, 1, 14, COL.flash);
   if (on(fx, 'participant')) R(c, 38, 135, 6, 1, COL.yellow);
   if (on(fx, 'screening')) {
     R(c, 62, 121, 14, 10, COL.paneHi);
@@ -474,7 +474,7 @@ export function paintDynamic(c, world, frame, palette = PALETTE) {
   }
   disc(c, WHEEL.x, WHEEL.y, 3, COL.face);
   P1(c, WHEEL.x, WHEEL.y, COL.dk);
-  if (on(fx, 'visit')) R(c, WHEEL.x - 6, 128, 12, 1, COL.yellow);
+  if (on(fx, 'visit')) R(c, WHEEL.x - 6, 128, 12, 1, COL.flash);
   // the lab: the flask bubbles while results flow
   const lab = on(fx, 'lab_panel');
   R(c, 216, 46, 6, 10, COL.sky);
@@ -537,10 +537,14 @@ export function paintDynamic(c, world, frame, palette = PALETTE) {
     }
   });
 
-  // the followed participant's latest walk, as a yellow trail at head height
+  // the followed participant's walk behind them, as a yellow trail at head height, fading from 0.2 to 0.8
   if (fol && frame.trail && frame.trail.length > 1) {
-    c.globalAlpha = 0.7;
-    for (const [x, y] of along(frame.trail, 3)) P1(c, x, y - 2, focus);
+    const dots = along(frame.trail, 3);
+    const last = Math.max(1, dots.length - 1);
+    dots.forEach(([x, y], i) => {
+      c.globalAlpha = 0.2 + (0.6 * i) / last;
+      P1(c, x, y - 2, focus);
+    });
     c.globalAlpha = 1;
   }
 
@@ -599,18 +603,5 @@ export function paintDynamic(c, world, frame, palette = PALETTE) {
       P1(c, b.x + b.w, y, COL.yellow);
     }
   }
-}
-
-/**
- * The bin names, for plates and cards: the palette's status names, and a
- * name for the bin of those still on study at the close.
- *
- * @param {string} outcome  One of `BINS`.
- * @param {(status: string) => string} statusName
- * @returns {string}
- */
-export function binName(outcome, statusName) {
-  if (outcome === 'ongoing') return 'On study at close';
-  return BINS.includes(outcome) ? statusName(outcome) : String(outcome);
 }
 

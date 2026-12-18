@@ -13,7 +13,18 @@ import { createDom } from '../core/dom.js';
 import { tableColor, statusColor, statusName, UI_COLORS, LANE_ALIASES } from '../core/palette.js';
 import { fromDatasimPrebuilt } from '../adapter/datasim.js';
 import * as factory from '../views/factory/index.js';
-import { MAX_CARTS, MAX_MINE_CARTS, MAX_STEP_DAYS, MAX_WALKERS, cartsToSend, walkersToStart, walk, paceFactor } from '../views/factory/index.js';
+import {
+  MAX_CARTS,
+  MAX_MINE_CARTS,
+  MAX_STEP_DAYS,
+  MAX_WALKERS,
+  RIDE_BOOST,
+  DROP_BOOST,
+  cartsToSend,
+  walkersToStart,
+  walk,
+  paceFactor,
+} from '../views/factory/index.js';
 import {
   HALL,
   BINS,
@@ -22,6 +33,9 @@ import {
   MOVE_STATIONS,
   stationForType,
   binBox,
+  binSlot,
+  binCapacity,
+  BIN_CAPACITY,
   layoutTanks,
   layoutGates,
   buildWorld,
@@ -40,8 +54,8 @@ import {
   assignSeats,
   tankLevel,
 } from '../views/factory/world.js';
-import { cardModel, cardNodes, STATION_TEXT } from '../views/factory/cards.js';
-import { binName } from '../views/factory/draw.js';
+import { cardModel, cardNodes, STATION_TEXT, ROW_COLUMNS, NAMED_COLUMNS } from '../views/factory/cards.js';
+import { binName } from '../views/factory/world.js';
 import { VIEWS } from '../views/index.js';
 import { tinyStudy } from './fixtures/tiny-study.js';
 import { createFakeDocument } from './helpers/fake-dom.js';
@@ -393,20 +407,25 @@ test('walk moves along straight lines, faster on the wheel, and calls back at ma
 
 test('cartridges and walkers are capped, in a fair order, except the followed participant\'s', () => {
   const entries = [];
-  for (let i = 0; i < 400; i++) entries.push({ table: `T${i % 7}`, station: `s${i % 3}`, participant: i % 10 === 0 ? 'ME' : `P${i}` });
+  for (let i = 0; i < 1000; i++) entries.push({ table: `T${i % 7}`, station: `s${i % 3}`, participant: i % 10 === 0 ? 'ME' : `P${i}` });
   const sent = cartsToSend(entries, 0, 'ME');
   assert.equal(sent.filter((s) => !s.mine).length, MAX_CARTS);
   assert.equal(sent.filter((s) => s.mine).length, MAX_MINE_CARTS);
   const tables = new Set(sent.filter((s) => !s.mine).map((s) => s.entry.table));
   assert.equal(tables.size, 7, 'every table gets a share');
   assert.equal(cartsToSend(entries, MAX_CARTS, null).length, 0, 'full: none');
-  const ids = Array.from({ length: 80 }, (_, i) => `P${String(i).padStart(3, '0')}`);
+  const ids = Array.from({ length: MAX_WALKERS + 80 }, (_, i) => `P${String(i).padStart(3, '0')}`);
   const go = walkersToStart(ids, 0, 'P079', 5);
   assert.equal(go.size, MAX_WALKERS + 1);
   assert.ok(go.has('P079'), 'the followed participant always walks');
   assert.deepEqual(walkersToStart(ids, 0, 'P079', 5), go, 'the same day picks the same people');
   assert.notDeepEqual(walkersToStart(ids, 0, 'P079', 6), go, 'another day picks others');
   assert.deepEqual([...walkersToStart(ids, MAX_WALKERS, null, 5)], []);
+  // a walk into a bin is never cut short, even past the cap
+  const toBins = new Set(['P003', 'P040']);
+  assert.deepEqual([...walkersToStart(ids, MAX_WALKERS, null, 5, MAX_WALKERS, toBins)].sort(), ['P003', 'P040']);
+  const some = walkersToStart(ids, MAX_WALKERS - 1, null, 5, MAX_WALKERS, toBins);
+  assert.ok(some.has('P003') && some.has('P040') && some.size === 3, 'the bin walkers and one more');
   assert.equal(paceFactor(2), 1);
   assert.ok(paceFactor(7) > 1 && paceFactor(7) <= 3);
   assert.equal(paceFactor(1000), 3);
@@ -442,11 +461,13 @@ test('a tank card shows real columns, the latest row by the day, the count and t
   assert.equal(model.title, 'Raw_AE');
   const text = model.lines.map(([k, v]) => `${k}: ${v}`).join('\n');
   assert.match(text, new RegExp(`rows: ${state.counts.Raw_AE} by ${state.date}`));
-  assert.match(text, new RegExp(`columns: ${s.tables.Raw_AE.columns.length}: ${s.tables.Raw_AE.columns.join(', ')}`));
+  const cols = s.tables.Raw_AE.columns;
+  const more = cols.length - NAMED_COLUMNS;
+  assert.match(text, new RegExp(`columns: ${cols.length}: ${cols.slice(0, NAMED_COLUMNS).join(', ')}${more > 0 ? `, and ${more} more` : ''}\n`));
   assert.match(text, new RegExp(`${rowsOf(world, 'Raw_AE', 'P004', 60)} of them belong to P004`));
   const latest = latestRow(world, 'Raw_AE', 60);
   if (latest) {
-    assert.deepEqual(model.row.pairs, latest.columns.slice(0, 12).map((c, i) => [c, latest.values[i] == null ? '' : String(latest.values[i])]));
+    assert.deepEqual(model.row.pairs, latest.columns.slice(0, ROW_COLUMNS).map((c, i) => [c, latest.values[i] == null ? '' : String(latest.values[i])]));
   }
   const inFlight = new Map([['Raw_AE', 1]]);
   const m2 = cardModel(world, state, scene, { kind: 'tank', id: 'Raw_AE' }, { inFlight });
@@ -663,7 +684,8 @@ test('a jump places everyone at rest; only a step forward of one to three days a
   handle.setDay(101);
   assert.equal(pending.size, 1, 'a step: frames run');
   handle.setDay(101);
-  assert.equal(pending.size, 0, 'the same day again: at rest');
+  assert.equal(pending.size, 1, 'the same day again: what is in motion runs on');
+  settle();
   handle.setDay(102);
   handle.setDay(101);
   assert.equal(pending.size, 0, 'a step back: at rest');
@@ -896,4 +918,161 @@ test('two mounts on one page are independent', () => {
   assert.ok(ctxLog(b).length > before);
   hb.destroy();
   assert.deepEqual(doc.forbidden, []);
+});
+
+// --- limits found in review -----------------------------------------------------------
+
+test('gates stay on the left wall and above the floor for any number of sites', () => {
+  for (const n of [46, 47, 60, 100, 121, 122, 200, 315, 400]) {
+    const sites = Array.from({ length: n }, (_, i) => ({ id: `S${i}` }));
+    const gates = layoutGates(sites);
+    assert.equal(gates.length, n);
+    for (const g of gates) {
+      assert.ok(g.y >= 57 && g.y + g.h <= HALL.floor, `${n} sites: gate ${g.id} at y ${g.y} stands above the floor`);
+      assert.ok(g.x >= 6 && g.x + g.w <= 20, `${n} sites: gate ${g.id} at x ${g.x} stays on the wall`);
+      assert.ok(g.exit[1] < HALL.floor, `${n} sites: people leave gate ${g.id} above the floor`);
+      assert.equal(g.numbered, false);
+    }
+    const distinct = Math.min(n, 315);
+    for (let i = 0; i < distinct; i++) {
+      for (let j = i + 1; j < distinct; j++) assert.ok(!overlap(gates[i], gates[j]), `${n} sites: gates ${i} and ${j} apart`);
+    }
+  }
+});
+
+test('tank plates stay inside the stage and apart, with long names, up to fifty tables', () => {
+  const long = ['Randomization', 'OverallResponse', 'ConcomitantMeds', 'AdverseEvents', 'Demographics', 'LabResults'];
+  for (const n of [23, 27, 28, 30, 35, 40, 45, 50]) {
+    const names = Array.from({ length: n }, (_, i) => `Raw_${long[i % long.length]}${i}`);
+    const tanks = layoutTanks(names);
+    const plates = platesOf({ tanks, bins: [] }).filter((p) => p.kind === 'tank');
+    assert.equal(plates.length, n);
+    for (const p of plates) assert.ok(inside(p.box), `${n} tables: ${p.id} at ${JSON.stringify(p.box)}`);
+    for (let i = 0; i < n; i++) {
+      for (let j = i + 1; j < n; j++) assert.ok(!overlap(plates[i].box, plates[j].box), `${n} tables: ${plates[i].id} and ${plates[j].id}`);
+    }
+    // a plate stays near its tank: under it or beside it, never past a neighbor's neighbor
+    const pitch = n > 1 ? tanks[1].cx - tanks[0].cx : 0;
+    for (const t of tanks) assert.ok(Math.abs(t.lx - t.cx) <= 2 * pitch, `${n} tables: ${t.table} plate near its tank`);
+  }
+  // datasim's own plates stand centered under their tanks, as before
+  for (const t of datasimWorld.tanks) assert.ok(Math.abs(t.lx - t.cx) < 1, t.table);
+});
+
+test('nobody rests under a bin\'s plate, however full the bin', () => {
+  const longNames = (o) => binName(o, (s) => `${statusName(s)} (final)`);
+  for (const [world, nameOf] of [[datasimWorld, undefined], [buildWorld(datasim, { binName: longNames }), longNames]]) {
+    const plates = platesOf(world, nameOf).filter((p) => p.kind === 'bin');
+    world.bins.forEach((bin, b) => {
+      const plate = plates[b].box;
+      assert.equal(bin.clearBelow, plate.y + plate.h, bin.outcome);
+      const cap = binCapacity(bin.clearBelow);
+      assert.ok(cap >= 60 && cap <= BIN_CAPACITY, `${bin.outcome} holds ${cap}`);
+      const seen = new Set();
+      for (let k = 0; k < cap; k++) {
+        const [x, y] = binSlot(b, k, bin.clearBelow);
+        const body = { x: x - 1, y: y - 3, w: 3, h: 4 };
+        assert.ok(!overlap(body, plate), `${bin.outcome}: person ${k + 1} at ${x},${y} is under the plate`);
+        assert.ok(x - 1 >= bin.x + 1 && x + 1 <= bin.x + bin.w - 2 && y - 3 > HALL.binTop, `${bin.outcome}: person ${k + 1} inside the bin`);
+        seen.add(`${x},${y}`);
+      }
+      assert.equal(seen.size, cap, `${bin.outcome}: one slot each`);
+    });
+  }
+  // with no plate, a bin fills four across all the way up, as before
+  assert.equal(binCapacity(), BIN_CAPACITY);
+  assert.deepEqual(binSlot(0, 2), [binBox(0).x + 12, HALL.floor - 1]);
+  // where people rest comes from the same slots
+  const scene = sceneAt(datasimWorld, datasimReplay.at(365));
+  for (const p of scene.people) {
+    const b = BINS.indexOf(p.place);
+    if (b < 0) continue;
+    assert.deepEqual([p.x, p.y], binSlot(b, datasimWorld.seats.bin.get(p.id), datasimWorld.bins[b].clearBelow));
+  }
+  assert.equal(Object.getPrototypeOf(scene.areas), null, 'the seat tally has no prototype');
+});
+
+test('riders keep the wheel\'s pace, falls into a bin are quick, and walkers far behind catch up', () => {
+  const ride = { x: 0, y: 0, route: [{ x: 100, y: 0, ride: true }] };
+  walk(ride, 10, null, 3);
+  assert.equal(ride.x, 10 * RIDE_BOOST, 'the catch-up factor does not speed the wheel');
+  const fall = { x: 0, y: 0, route: [{ x: 0, y: 100, drop: true }] };
+  walk(fall, 10);
+  assert.equal(fall.y, 10 * DROP_BOOST);
+  const late = { x: 0, y: 0, route: [{ x: 100, y: 0 }] };
+  walk(late, 10, null, 3);
+  assert.equal(late.x, 30);
+  // the last step into a bin is a drop
+  const p = datasim.participants.find((x) => x.outcome === 'completed');
+  const pts = walkPoints(sceneAt(datasimWorld, datasimReplay.at(p.endDay - 1)).people.find((x) => x.id === p.id), [], sceneAt(datasimWorld, datasimReplay.at(p.endDay)).people.find((x) => x.id === p.id));
+  assert.equal(pts[pts.length - 1].drop, true);
+  assert.equal(pts.filter((q) => q.drop).length, 1);
+});
+
+/** Fill rectangles in the focus color drawn at less than full alpha in the latest paint: the trail's dots. */
+function trailDots(log) {
+  const start = log.lastIndexOf(log.findLast((c) => c[0] === 'setTransform'));
+  let alpha = 1;
+  let fill = null;
+  const alphas = [];
+  for (const c of log.slice(start)) {
+    if (c[0] === 'set' && c[1] === 'globalAlpha') alpha = c[2];
+    else if (c[0] === 'set' && c[1] === 'fillStyle') fill = c[2];
+    else if (c[0] === 'fillRect' && fill === UI_COLORS.focus && alpha < 1) alphas.push(alpha);
+  }
+  return alphas;
+}
+
+test('the follow trail is the way already walked, fading behind the person, and the whole latest walk at rest', () => {
+  const p = datasim.participants.find((x) => x.enrollDay != null && x.outcome === 'completed');
+  const visit = datasim.events.find((e) => e.participant === p.id && e.type === 'visit' && e.day > p.enrollDay + 10);
+  const m = mounted(datasim, { reducedMotion: false });
+  m.handle.setDay(visit.day - 1);
+  m.handle.follow(p.id);
+  m.handle.setDay(visit.day);
+  m.advance(16);
+  m.advance(16);
+  const early = trailDots(ctxLog(m.host));
+  m.settle(16, 20000);
+  m.handle.setDay(visit.day);
+  const full = trailDots(ctxLog(m.host));
+  const walked = trailOf(datasimWorld, p.id, visit.day).points;
+  assert.ok(walked.length > 10);
+  assert.ok(full.length > 40, `the whole walk at rest: ${full.length} dots`);
+  assert.ok(early.length < 6, `early in the walk only the start shows: ${early.length} dots`);
+  for (const a of full) assert.ok(a >= 0.2 - 1e-9 && a <= 0.8 + 1e-9, `alpha ${a}`);
+  assert.ok(full[0] < 0.3 && full[full.length - 1] > 0.7, 'faint at the start, strong at the person');
+  m.handle.destroy();
+});
+
+test('bin and seat plates count people as they arrive, not as they set off', () => {
+  // the first day someone walks into a bin
+  let d = 1;
+  while (d <= datasim.meta.endDay) {
+    const a = sceneAt(datasimWorld, datasimReplay.at(d - 1)).bins;
+    const b = sceneAt(datasimWorld, datasimReplay.at(d)).bins;
+    if (b.some((x, i) => x.count > a[i].count)) break;
+    d += 1;
+  }
+  const want = sceneAt(datasimWorld, datasimReplay.at(d));
+  const m = mounted(datasim, { reducedMotion: false });
+  m.handle.setDay(d - 1);
+  m.handle.setDay(d);
+  const counts = () => m.host.byClass('sm-factory-plate-bin').map((x) => Number(x.byClass('sm-factory-plate-count')[0].textContent));
+  const early = counts();
+  assert.ok(early.some((n, i) => n < want.bins[i].count), `on day ${d}, before anyone arrives: ${early} against ${want.bins.map((x) => x.count)}`);
+  early.forEach((n, i) => assert.ok(n <= want.bins[i].count));
+  m.settle(16, 20000);
+  assert.deepEqual(counts(), want.bins.map((x) => x.count));
+  const areas = m.host.byClass('sm-factory-plate-area').map((x) => Number(x.byClass('sm-factory-plate-count')[0].textContent));
+  assert.deepEqual(areas, [want.areas.bench, want.areas.ward]);
+  m.handle.destroy();
+});
+
+test('on datasim\'s busiest day every row can travel as a cartridge', () => {
+  let most = 0;
+  for (let d = 0; d <= datasim.meta.endDay; d++) most = Math.max(most, rowsEntering(datasimWorld, d).length);
+  assert.ok(most > 140, `the busiest day has ${most} rows`);
+  assert.ok(MAX_CARTS >= most + 100, `the cap (${MAX_CARTS}) leaves room for a busy day with others still in flight`);
+  assert.ok(MAX_WALKERS >= datasim.participants.length, 'nobody in datasim\'s study is placed without walking');
 });

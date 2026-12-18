@@ -44,8 +44,10 @@ import {
   hash01,
   tankLevel,
   areaBox,
+  binName,
+  BINS,
 } from './world.js';
-import { paintStatic, paintDynamic, binName } from './draw.js';
+import { paintStatic, paintDynamic } from './draw.js';
 import { cardModel, cardNodes } from './cards.js';
 
 /**
@@ -57,9 +59,19 @@ export const meta = Object.freeze({ id: 'factory', name: 'Factory', pixel: true,
 /**
  * The most cartridges on their way at once. Rows past this go straight into
  * their tank, except the followed participant's, which have their own cap.
+ * A cartridge costs two small rectangles a frame, so the cap is as high as
+ * the design sketch's: on datasim's study every row travels as a cartridge
+ * at up to 7 days a second.
  * @type {number}
  */
-export const MAX_CARTS = 140;
+export const MAX_CARTS = 700;
+
+/**
+ * Past this many cartridges on their way, they all travel twice as fast, as
+ * in the design sketch, so a busy day's queue drains.
+ * @type {number}
+ */
+export const CART_CROWD = 300;
 
 /**
  * The most of the followed participant's cartridges on their way at once,
@@ -70,11 +82,13 @@ export const MAX_MINE_CARTS = 40;
 
 /**
  * The most people who start a walk while others are still walking. Past
- * this, the rest are placed where they rest straight away (the followed
- * participant always walks).
+ * this, the rest are placed where they rest straight away, except the
+ * followed participant and anyone on their way to a bin, who always walk.
+ * It is above the number of people in most studies, so in practice only a
+ * very large study is thinned.
  * @type {number}
  */
-export const MAX_WALKERS = 40;
+export const MAX_WALKERS = 300;
 
 /**
  * How fast cartridges travel at an easy pace, in hall pixels a second.
@@ -94,6 +108,12 @@ export const WALK_SPEED = 95;
  * @type {number}
  */
 export const RIDE_BOOST = 1.6;
+
+/**
+ * How much faster than walking people fall the last stretch into a bin.
+ * @type {number}
+ */
+export const DROP_BOOST = 3.5;
 
 /**
  * The largest step forward, in days, that animates. A larger step, or any
@@ -224,24 +244,31 @@ export function cartsToSend(entries, already, followId, options = {}) {
 
 /**
  * Who of a day's new walkers walk, and who are placed at rest at once: the
- * followed participant always walks; the others walk in a fair order (a
- * hash of their id and the day, so who waits changes from day to day) while
- * fewer than `max` are walking. Pure.
+ * followed participant and the ids in `always` (those on their way to a
+ * bin) always walk; the others walk in a fair order (a hash of their id and
+ * the day, so who waits changes from day to day) while fewer than `max` are
+ * walking. Pure.
  *
  * @param {string[]} ids        People who would start a walk today.
  * @param {number} walking      People already walking (not counting the followed participant).
  * @param {?string} followId
  * @param {number} day
  * @param {number} [max=MAX_WALKERS]
+ * @param {ReadonlySet<string>} [always]  Ids that walk whatever the count.
  * @returns {Set<string>}  The ids that walk.
  */
-export function walkersToStart(ids, walking, followId, day, max = MAX_WALKERS) {
+export function walkersToStart(ids, walking, followId, day, max = MAX_WALKERS, always = new Set()) {
   const out = new Set();
   let n = walking;
   const order = ids.slice().sort((a, b) => hash01(`${a}|${day}`) - hash01(`${b}|${day}`) || (a < b ? -1 : 1));
   for (const id of order) {
     if (id === followId) {
       out.add(id);
+      continue;
+    }
+    if (always.has(id)) {
+      out.add(id);
+      n += 1;
       continue;
     }
     if (n >= max) continue;
@@ -255,19 +282,23 @@ export function walkersToStart(ids, walking, followId, day, max = MAX_WALKERS) {
  * Move a person one frame along their route, in straight lines. A route
  * point may carry `flash` (a station key) or `top` (the top of the wheel):
  * `onArrive` is called with the point when they reach it. Points marked
- * `ride` are on the wheel, which carries them `RIDE_BOOST` times faster.
- * Returns true while they still have somewhere to go.
+ * `ride` are on the wheel, which carries them `RIDE_BOOST` times faster
+ * and never faster than that, so riders stay with the gondolas; a point
+ * marked `drop` is a fall into a bin, `DROP_BOOST` times faster. Other
+ * points are walked `catchUp` times faster. Returns true while they still
+ * have somewhere to go.
  *
- * @param {{x: number, y: number, route: Array<{x: number, y: number, flash?: string, ride?: boolean, top?: boolean}>}} a
+ * @param {{x: number, y: number, route: Array<{x: number, y: number, flash?: string, ride?: boolean, top?: boolean, drop?: boolean}>}} a
  * @param {number} step  Pixels to walk this frame.
  * @param {(point: object) => void} [onArrive]
+ * @param {number} [catchUp=1]  How much faster to walk (not ride or fall), for someone far behind.
  * @returns {boolean}
  */
-export function walk(a, step, onArrive) {
+export function walk(a, step, onArrive, catchUp = 1) {
   let left = step;
   for (let guard = 0; guard < 200 && a.route.length > 0 && left > 0; guard++) {
     const tg = a.route[0];
-    const boost = tg.ride ? RIDE_BOOST : 1;
+    const boost = tg.ride ? RIDE_BOOST : tg.drop ? DROP_BOOST : catchUp;
     const dx = tg.x - a.x;
     const dy = tg.y - a.y;
     const dist = Math.hypot(dx, dy);
@@ -355,7 +386,7 @@ export function mount(el, study, options = {}) {
       ? Boolean(options.reducedMotion)
       : Boolean(win && typeof win.matchMedia === 'function' && win.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
-  const world = buildWorld(study);
+  const world = buildWorld(study, { binName: (o) => binName(o, name) });
 
   // The static layer is drawn once, on a canvas the view makes and never adds to the page.
   let bg = null;
@@ -401,7 +432,7 @@ export function mount(el, study, options = {}) {
     plates.appendChild(b);
     return { el: b, count, hit, name: text };
   }
-  const specs = platesOf(world, (o) => binName(o, name));
+  const specs = platesOf(world);
   const stationPlates = [];
   const areaPlates = [];
   const tankPlates = [];
@@ -436,7 +467,11 @@ export function mount(el, study, options = {}) {
   let frameId = null;
   let lastT = null;
   let nowT = 0;
-  /** @type {Map<string, {id: string, x: number, y: number, route: object[], end: object}>} */
+  /**
+   * Everyone on the floor: where they are, the route still ahead and where it ends, and `path`, the
+   * whole walk they are on (its start, then every point), which the followed participant's trail reads.
+   * @type {Map<string, {id: string, x: number, y: number, route: object[], end: object, path: ?object[]}>}
+   */
   let actors = new Map();
   let carts = [];
   /** cartridges on their way, per table */
@@ -453,7 +488,7 @@ export function mount(el, study, options = {}) {
   let lastStepT = null;
 
   function placeAtRest() {
-    actors = new Map(scene.people.map((p) => [p.id, { id: p.id, x: p.x, y: p.y, route: [], end: p }]));
+    actors = new Map(scene.people.map((p) => [p.id, { id: p.id, x: p.x, y: p.y, route: [], end: p, path: null }]));
     carts = [];
     inFlight = new Map();
     fx = new Map();
@@ -467,6 +502,31 @@ export function mount(el, study, options = {}) {
       const moving = Boolean(a && a.route.length > 0);
       return { id: p.id, status: p.status, x: a ? a.x : p.x, y: a ? a.y : p.y, rest: !moving };
     });
+  }
+
+  /** People still walking to a bin or seat area, by its name. */
+  function walkingTo() {
+    const m = new Map();
+    for (const a of actors.values()) {
+      if (a.route.length === 0 || !a.end) continue;
+      m.set(a.end.place, (m.get(a.end.place) || 0) + 1);
+    }
+    return m;
+  }
+
+  /**
+   * The followed participant's trail: while they walk, the part of their
+   * walk already behind them, up to where they are; at rest, their latest
+   * walk up to the day.
+   */
+  function trailNow() {
+    if (followId === null) return null;
+    const a = actors.get(followId);
+    if (a && a.route.length > 0 && a.path) {
+      const done = a.path.slice(0, Math.max(1, a.path.length - a.route.length));
+      return [...done.map(({ x, y }) => ({ x, y })), { x: a.x, y: a.y }];
+    }
+    return trail;
   }
 
   function landedMap() {
@@ -500,7 +560,7 @@ export function mount(el, study, options = {}) {
         time: nowT,
         follow: followId,
         ringOn,
-        trail,
+        trail: trailNow(),
         flash,
         hover: hoverBox,
       },
@@ -519,18 +579,27 @@ export function mount(el, study, options = {}) {
     }
   }
 
-  function describe() {
-    describeTanks();
+  /** Bin and seat plates count the people who have arrived, not those still walking there. */
+  function describePlaces() {
+    const coming = walkingTo();
     for (const [i, p] of binPlates.entries()) {
       const b = scene.bins[i];
-      p.count.textContent = String(b.count);
-      p.el.setAttribute('aria-label', `Bin, ${p.name}: ${b.count} participants`);
+      const n = Math.max(0, b.count - (coming.get(b.outcome) || 0));
+      if (p.count.textContent === String(n)) continue;
+      p.count.textContent = String(n);
+      p.el.setAttribute('aria-label', `Bin, ${p.name}: ${n} participants`);
     }
     for (const p of areaPlates) {
-      const n = scene.areas[p.hit.id];
+      const n = Math.max(0, scene.areas[p.hit.id] - (coming.get(p.hit.id) || 0));
+      if (p.count.textContent === String(n)) continue;
       p.count.textContent = String(n);
       p.el.setAttribute('aria-label', `Seats, ${p.name}: ${n} participants`);
     }
+  }
+
+  function describe() {
+    describeTanks();
+    describePlaces();
     if (scene.snapshot) {
       stamp.textContent = `SNAPSHOT ${scene.snapshot.number} · as_of ${scene.snapshot.date}`;
       setHidden(stamp, false);
@@ -557,11 +626,16 @@ export function mount(el, study, options = {}) {
   function boxOf(hit) {
     if (!hit || hit.kind === 'person') return null;
     if (hit.kind === 'area') return areaBox(hit.id);
+    if (hit.kind === 'tank') {
+      // the glass only, not the plates under it
+      const t = world.tankByTable.get(hit.id);
+      return t ? { x: t.x - 1, y: HALL.tankTop - 1, w: t.w + 2, h: HALL.tankBottom - HALL.tankTop + 2 } : null;
+    }
     const r = world.regions.find((x) => x.kind === hit.kind && x.id === hit.id);
     return r ? { x: r.x, y: r.y, w: r.w, h: r.h } : null;
   }
   function showCard(hit, spot, isPinned) {
-    const model = cardModel(world, state, scene, hit, { palette, follow: followId, inFlight });
+    const model = cardModel(world, state, scene, hit, { palette, follow: followId, inFlight, walkingTo: walkingTo() });
     if (!model) {
       hideCard();
       return;
@@ -715,6 +789,7 @@ export function mount(el, study, options = {}) {
       stepsSinceFrame = 0;
     }
     const fast = paceFactor(pace);
+    const crowd = carts.length > CART_CROWD ? 2 : 1;
     // effects fade first, so one started this frame shows on this frame
     for (const [k, v] of fx) {
       if (v - dt > 0) fx.set(k, v - dt);
@@ -725,7 +800,7 @@ export function mount(el, study, options = {}) {
     const keep = [];
     let landed = false;
     for (const ct of carts) {
-      ct.d += CART_SPEED * fast * dt;
+      ct.d += CART_SPEED * fast * crowd * dt;
       if (!ct.turned && ct.d >= ct.turn) {
         // it turns down into the tank: aim at the level as it stands now, as the sketch did
         ct.turned = true;
@@ -745,11 +820,16 @@ export function mount(el, study, options = {}) {
     }
     // people walk; the wheel turns while anyone rides it, then comes to rest on a quarter turn
     let riding = false;
+    let arrived = false;
     for (const a of actors.values()) {
       if (a.route.length === 0) continue;
       const left = routeLength(a);
-      walk(a, WALK_SPEED * fast * dt * Math.max(1, left / CATCH_UP), arrive);
+      if (!walk(a, WALK_SPEED * fast * dt, arrive, Math.max(1, left / CATCH_UP))) arrived = true;
       if (a.route.length > 0 && a.route[0].ride) riding = true;
+    }
+    if (arrived) {
+      describePlaces();
+      if (shown && (shown.kind === 'bin' || shown.kind === 'area')) showCard(shown, cardSpot, Boolean(pinned));
     }
     const turn = ((2 * Math.PI) / WHEEL_TURN) * fast * dt;
     if (riding) {
@@ -799,12 +879,18 @@ export function mount(el, study, options = {}) {
     const starting = plans.filter((x) => x.pts.length > 0 && x.a.route.length === 0).map((x) => x.p.id);
     let walkingNow = 0;
     for (const a of actors.values()) if (a.route.length > 0 && a.id !== followId) walkingNow += 1;
-    const go = walkersToStart(starting, walkingNow, followId, d);
+    // a walk into a bin is never cut short: the bins filling one by one is the point of the machine
+    const toBins = new Set(plans.filter((x) => BINS.includes(x.p.place)).map((x) => x.p.id));
+    const go = walkersToStart(starting, walkingNow, followId, d, MAX_WALKERS, toBins);
     const next = new Map();
     const walked = new Set();
     for (const { p, a, pts, stops } of plans) {
       if (pts.length > 0 && (a.route.length > 0 || go.has(p.id))) {
-        for (const q of pts) a.route.push(q);
+        if (a.route.length === 0 || !a.path) a.path = [{ x: a.x, y: a.y }];
+        for (const q of pts) {
+          a.route.push(q);
+          a.path.push(q);
+        }
         for (const k of stops) walked.add(`${p.id}|${k}`);
       } else if (pts.length > 0) {
         // no room to walk today: straight to where they rest
@@ -862,7 +948,9 @@ export function mount(el, study, options = {}) {
       const target = replay.clampDay(dIn);
       const prev = day;
       const gap = target - prev;
-      if (gap >= 1 && gap <= MAX_STEP_DAYS && !reducedMotion && raf) {
+      if (gap === 0) {
+        // the same day again: nothing changes, and what is in motion runs on
+      } else if (gap >= 1 && gap <= MAX_STEP_DAYS && !reducedMotion && raf) {
         // a small step forward plays each day in turn, so nothing in flight is lost
         for (let k = prev + 1; k <= target; k++) {
           const before = scene;

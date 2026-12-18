@@ -11,11 +11,13 @@
 
 import { statusName } from '../../core/palette.js';
 import { dateOf } from '../../core/study.js';
-import { BINS, countUpTo, latestRow, rowsOf } from './world.js';
-import { binName } from './draw.js';
+import { BINS, binName, countUpTo, latestRow, rowsOf } from './world.js';
 
-/** The most columns of a row a card lists. */
-const ROW_COLUMNS = 12;
+/** The most columns of the latest row a tank card lists, so the card stays inside the stage. */
+export const ROW_COLUMNS = 8;
+
+/** The most column names a tank card names before it says how many more there are. */
+export const NAMED_COLUMNS = 6;
 
 /**
  * A plain description of each station, written for this view. They say what
@@ -66,6 +68,13 @@ function list(values) {
   return a.length ? a.join(', ') : 'none';
 }
 
+/** A table's columns: how many, the first few by name, and how many more. */
+function columnsText(columns) {
+  const named = columns.slice(0, NAMED_COLUMNS).join(', ');
+  const more = columns.length - NAMED_COLUMNS;
+  return `${columns.length}: ${named}${more > 0 ? `, and ${more} more` : ''}`;
+}
+
 /**
  * @typedef {object} CardModel
  * @property {string} title
@@ -86,6 +95,8 @@ function list(values) {
  * @param {?string} [options.follow]     The participant followed, if any.
  * @param {Map<string, number>} [options.inFlight]  Cartridges still on their way, per table: a
  *   tank card then counts the rows that have landed, as the tank's count does.
+ * @param {Map<string, number>} [options.walkingTo]  People still walking to a bin or seat area, by its
+ *   name: a bin or seat card then counts only those who have arrived, as its plate does.
  * @returns {?CardModel}  Null for a hit the card does not know.
  */
 export function cardModel(world, state, scene, hit, options = {}) {
@@ -93,6 +104,7 @@ export function cardModel(world, state, scene, hit, options = {}) {
   const day = state.day;
   const palette = options.palette;
   const follow = options.follow ?? null;
+  const onTheWay = (place) => (options.walkingTo && options.walkingTo.get(place)) || 0;
   const name = (s) => statusName(s, palette);
   if (!hit) return null;
   const lines = [];
@@ -161,7 +173,7 @@ export function cardModel(world, state, scene, hit, options = {}) {
         .filter((s) => s.tables.has(hit.id))
         .map((s) => s.name);
       lines.push(['written at', list(writers)]);
-      lines.push(['columns', `${t.columns.length}: ${t.columns.join(', ')}`]);
+      lines.push(['columns', columnsText(t.columns)]);
       const latest = latestRow(world, hit.id, day);
       if (latest) {
         const pairs = latest.columns.slice(0, ROW_COLUMNS).map((c, i) => [c, cellText(latest.values[i])]);
@@ -177,7 +189,8 @@ export function cardModel(world, state, scene, hit, options = {}) {
       if (b < 0) return null;
       title = binName(hit.id, name);
       tag = 'disposition bin';
-      lines.push(['here', `${scene.bins[b].count} so far`]);
+      const coming = onTheWay(hit.id);
+      lines.push(['here', `${Math.max(0, scene.bins[b].count - coming)} so far${coming > 0 ? ` (${coming} on the way)` : ''}`]);
       if (hit.id === 'ongoing') {
         lines.push(['', "Participants still on study on the study's last day drop in here on that day."]);
       } else {
@@ -191,7 +204,7 @@ export function cardModel(world, state, scene, hit, options = {}) {
       else if (hit.id === 'ward') title = 'On study, between visits';
       else return null;
       tag = 'seats';
-      lines.push(['here now', String(scene.areas[hit.id])]);
+      lines.push(['here now', String(Math.max(0, scene.areas[hit.id] - onTheWay(hit.id)))]);
       lines.push(['', AREA_TEXT[hit.id]]);
       break;
     }

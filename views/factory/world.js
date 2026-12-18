@@ -16,7 +16,7 @@
  * views/subway/world.js (views do not import across folders).
  */
 
-import { TABLES, LANE_ALIASES } from '../../core/palette.js';
+import { TABLES, LANE_ALIASES, statusName } from '../../core/palette.js';
 import { dayOfDate, dateOf, eventsForParticipant } from '../../core/study.js';
 import { statusOf } from '../../core/replay.js';
 
@@ -74,6 +74,9 @@ export const BINS = Object.freeze(['screen-failed', 'completed', 'withdrew', 'di
 /** Columns of people in a bin. */
 const BIN_COLS = 4;
 
+/** Rows of people a bin holds, from the floor up to just under its top. */
+const BIN_ROWS = Math.floor((HALL.floor - HALL.binTop - 4) / 4);
+
 /**
  * Where a bin stands: its left edge, width and height, the x where people
  * climb or drop in (`entry`, left of the middle) and the x of its upright
@@ -87,8 +90,33 @@ export function binBox(b) {
   return { outcome: BINS[b], x, y: HALL.binTop, w: 20, h: HALL.floor - HALL.binTop + 2, entry: x + 5, plateX: x + 15 };
 }
 
-/** How many people a bin holds before they share its top slot. */
-export const BIN_CAPACITY = BIN_COLS * Math.floor((HALL.floor - HALL.binTop - 4) / 4);
+/** How many people a bin with no plate holds before they share its top slot (see `binCapacity`). */
+export const BIN_CAPACITY = BIN_COLS * BIN_ROWS;
+
+/**
+ * How many rows at the bottom of a bin are four across: the rows whose
+ * people stand wholly below `clearBelow`, the bottom of the bin's upright
+ * plate. Higher rows use only the two left columns, beside the plate.
+ *
+ * @param {number} clearBelow  The y the plate ends at (the bin's top when it has none).
+ * @returns {number}
+ */
+function wideRows(clearBelow) {
+  return Math.max(0, Math.min(BIN_ROWS, Math.ceil((HALL.floor - 4 - clearBelow) / 4)));
+}
+
+/**
+ * How many people a bin holds before they share its top slot, when its
+ * plate ends at `clearBelow`: four across below the plate, two across
+ * beside it.
+ *
+ * @param {number} [clearBelow]  The y the bin's plate ends at. Default: no plate.
+ * @returns {number}
+ */
+export function binCapacity(clearBelow = HALL.binTop) {
+  const wide = wideRows(clearBelow);
+  return wide * BIN_COLS + (BIN_ROWS - wide) * 2;
+}
 
 /**
  * The stations, in drawing order.
@@ -98,7 +126,8 @@ export const BIN_CAPACITY = BIN_COLS * Math.floor((HALL.floor - HALL.binTop - 4)
  * - `chute`: where its cartridges start, `[x, y]`; they fall straight down to the manifold.
  * - `label`: where its plate stands, `[x, y, anchor]` (`c` centered on x, `l` starting at x, `r` ending at x).
  *
- * Names are short plain words for the plates; cards say more.
+ * Names are short plain words for the plates; cards say more. Plates stand
+ * just above the art they name where there is room.
  * @type {ReadonlyArray<Readonly<{key: string, name: string, box: ReadonlyArray<number>, dock: ?number,
  *   chute: ReadonlyArray<number>, label: ReadonlyArray<number|string>}>>}
  */
@@ -106,18 +135,18 @@ export const STATIONS = Object.freeze(
   [
     { key: 'study', name: 'study', box: [6, 18, 38, 24], dock: null, chute: [4, 56], label: [46, 22, 'l'] },
     { key: 'site', name: 'sites', box: [3, 54, 21, 94], dock: null, chute: [4, 60], label: [24, 44, 'c'] },
-    { key: 'participant', name: 'participant', box: [36, 133, 18, 17], dock: 45, chute: [45, 150], label: [44, 66, 'l'] },
+    { key: 'participant', name: 'participant', box: [36, 133, 18, 17], dock: 45, chute: [45, 150], label: [48, 125, 'c'] },
     { key: 'screening', name: 'screening', box: [56, 112, 32, 38], dock: 70, chute: [72, 150], label: [72, 85, 'c'] },
     { key: 'enrollment', name: 'enrollment', box: [104, 126, 23, 24], dock: 115, chute: [115, 150], label: [126, 99, 'r'] },
     { key: 'visit', name: 'visits', box: [182, 62, 64, 88], dock: WHEEL.x, chute: [204, 150], label: [214, 81, 'c'] },
     // lab rows share the visit chute, as in the sketch, so no pipe crosses the wheel
     { key: 'lab_panel', name: 'labs', box: [200, 40, 32, 20], dock: null, chute: [204, 150], label: [216, 31, 'c'] },
     { key: 'adverse_event', name: 'adverse events', box: [244, 103, 29, 47], dock: 257, chute: [257, 150], label: [262, 77, 'c'] },
-    { key: 'conmed', name: 'medications', box: [273, 125, 11, 22], dock: null, chute: [278, 148], label: [284, 108, 'c'] },
+    { key: 'conmed', name: 'medications', box: [273, 125, 11, 22], dock: null, chute: [278, 148], label: [283, 108, 'c'] },
     { key: 'deviation', name: 'deviations', box: [286, 118, 22, 32], dock: 295, chute: [295, 150], label: [295, 95, 'c'] },
-    { key: 'treatment_end', name: 'treatment end', box: [310, 116, 24, 34], dock: 322, chute: [322, 150], label: [322, 62, 'c'] },
-    { key: 'study_end', name: 'study end', box: [339, 106, 29, 44], dock: 352, chute: [350, 150], label: [353, 45, 'c'] },
-    { key: 'death', name: 'death', box: [355, 92, 13, 14], dock: 352, chute: [362, 150], label: [353, 55, 'c'] },
+    { key: 'treatment_end', name: 'treatment end', box: [310, 116, 24, 34], dock: 322, chute: [322, 150], label: [320, 109, 'c'] },
+    { key: 'study_end', name: 'study end', box: [339, 106, 29, 44], dock: 352, chute: [350, 150], label: [353, 86, 'c'] },
+    { key: 'death', name: 'death', box: [355, 92, 13, 14], dock: 352, chute: [362, 150], label: [351, 98, 'r'] },
     { key: 'data_entry', name: 'data entry', box: [138, 160, 30, 24], dock: null, chute: [152, 184], label: [134, 160, 'r'] },
     { key: 'data_query', name: 'queries', box: [171, 164, 18, 20], dock: null, chute: [180, 184], label: [191, 162, 'l'] },
   ].map((s) => Object.freeze({ ...s, box: Object.freeze(s.box), chute: Object.freeze(s.chute), label: Object.freeze(s.label) })),
@@ -299,15 +328,17 @@ export function stationsOfEvents(study) {
 
 /**
  * A raw table's name as short as its tank label needs: datasim's `Raw_`
- * prefix dropped, and names over 12 characters cut to 11 and a dot.
+ * prefix dropped, and names over `max` characters cut to one less and a dot.
  *
  * @param {string} name
+ * @param {number} [max=12]  The most characters the label may have (at least 2).
  * @returns {string}
  */
-export function tankLabel(name) {
+export function tankLabel(name, max = 12) {
   const s = String(name);
   const short = s.startsWith('Raw_') && s.length > 4 ? s.slice(4) : s;
-  return short.length > 12 ? short.slice(0, 11) + '.' : short;
+  const m = Math.max(2, Math.floor(max));
+  return short.length > m ? short.slice(0, m - 1) + '.' : short;
 }
 
 /**
@@ -361,14 +392,46 @@ export function plateBox(x, y, anchor, chars, vertical = false, lines = 1) {
 }
 
 /**
+ * Spread a row of plates along `[0, width]`: each as near its own center as
+ * it can be, kept half a pixel inside the stage and at least 1 px from its
+ * neighbors.
+ * Pure.
+ *
+ * @param {Array<{cx: number, w: number}>} items  In order along the row.
+ * @param {number} width
+ * @returns {?number[]}  The centers, or null when the plates are too wide to fit side by side.
+ */
+export function spreadRow(items, width) {
+  // half a pixel in from each edge, so rounding never takes a plate outside
+  const total = items.reduce((n, it) => n + it.w + 1, -1);
+  if (total > width - 1) return null;
+  const left = items.map((it) => it.cx - it.w / 2);
+  let edge = 0.5;
+  for (let i = 0; i < items.length; i++) {
+    left[i] = Math.max(left[i], edge);
+    edge = left[i] + items[i].w + 1;
+  }
+  edge = width - 0.5;
+  for (let i = items.length - 1; i >= 0; i--) {
+    left[i] = Math.min(left[i], edge - items[i].w);
+    edge = left[i] - 1;
+  }
+  return left.map((l, i) => l + items[i].w / 2);
+}
+
+/**
  * Lay out one tank per table along the basement: as wide as fit (at most
  * 26 px, with at least 4 px between), centered. Labels stand in one row when
  * every one fits within the spacing of the tanks, else on two alternating
- * rows (`row` 0 or 1).
+ * rows (`row` 0 or 1), cut shorter when the tanks are close. A plate is
+ * centered under its tank (`lx`, the x of its middle) unless that would
+ * take it past the stage's edge or onto its neighbor, when it moves aside.
+ * Plates fit side by side up to about 50 tables (each holds at least five
+ * characters, for its count); past that they may overlap.
  *
  * @param {string[]} names  Table names, in the order to draw them.
  * @param {number} [width=480]
- * @returns {Array<{table: string, label: string, x: number, w: number, cx: number, row: number}>}
+ * @returns {Array<{table: string, label: string, x: number, w: number, cx: number, lx: number, row: number}>}
  */
 export function layoutTanks(names, width = HALL.width) {
   const n = names.length;
@@ -377,20 +440,50 @@ export function layoutTanks(names, width = HALL.width) {
   const pitch = Math.min(33, (width - 2 * margin) / n);
   const w = Math.max(3, Math.min(26, Math.floor(pitch) - 4));
   const start = (width - pitch * n) / 2;
-  const labels = names.map(tankLabel);
-  // a plate holds the label over a count of up to five digits
-  const oneRow = labels.every((l) => plateSize(Math.max(l.length, 5)).w <= pitch - 1);
-  return names.map((table, i) => {
+  const geo = names.map((table, i) => {
     const x = Math.round(start + i * pitch + (pitch - w) / 2);
-    return { table, label: labels[i], x, w, cx: x + Math.floor(w / 2), row: oneRow ? 0 : i % 2 };
+    return { table, x, w, cx: x + Math.floor(w / 2) };
   });
+  // a plate holds the label over a count of up to five digits
+  const plateW = (label) => plateSize(Math.max(label.length, 5), false, 2).w;
+  const place = (labels, rows) => {
+    const lx = new Array(n);
+    for (let r = 0; r < rows; r++) {
+      const idx = geo.map((_, i) => i).filter((i) => i % rows === r);
+      const centers = spreadRow(idx.map((i) => ({ cx: geo[i].cx, w: plateW(labels[i]) })), width);
+      if (!centers) return null;
+      idx.forEach((i, k) => (lx[i] = centers[k]));
+    }
+    return lx;
+  };
+  const full = names.map((nm) => tankLabel(nm));
+  let labels = full;
+  let rows = full.every((l) => plateW(l) <= pitch - 1) ? 1 : 2;
+  let lx = place(labels, rows);
+  if (!lx) {
+    rows = 2;
+    // two rows: a plate may take up to two spacings; cut the names until every row fits
+    for (let max = 12; max >= 5 && !lx; max--) {
+      labels = names.map((nm) => tankLabel(nm, max));
+      lx = place(labels, 2);
+    }
+    if (!lx) lx = geo.map((g) => g.cx);
+  }
+  return geo.map((g, i) => ({ ...g, label: labels[i], lx: lx[i], row: rows === 1 ? 0 : i % 2 }));
 }
 
+/** The most gates one column holds down the left wall (2 px apart). */
+const GATE_ROWS = 45;
+/** The most columns of gates side by side (each then 1 px wide). */
+const GATE_COLS = 7;
+
 /**
- * Lay out one gate per site, stacked down the left wall below the hopper:
- * 15 px apart for up to 6 sites, closer for more (10 sites: 9 px), down
- * to 2 px. A gate is `h` px tall; people leave it at `exit`. Gates get a
- * number plate while they are at least 8 px apart.
+ * Lay out one gate per site down the left wall below the hopper, always
+ * above the floor: 15 px apart for up to 6 sites, closer for more (10
+ * sites: 9 px), down to 2 px. Past 45 sites the gates stand in up to seven
+ * narrower columns side by side; past 315 sites, sites share gates in turn.
+ * A gate is `h` px tall; people leave it at `exit`. Gates get a number plate
+ * while they are in one column at least 8 px apart.
  *
  * @param {Array<{id: string}>} sites  In the study's order.
  * @returns {Array<{id: string, index: number, x: number, y: number, w: number, h: number, exit: number[], numbered: boolean}>}
@@ -400,11 +493,20 @@ export function layoutGates(sites) {
   if (n === 0) return [];
   const top = 57;
   const room = HALL.floor - 1 - top;
-  const pitch = Math.max(2, Math.min(15, Math.floor(room / n)));
+  const cols = Math.min(GATE_COLS, Math.ceil(n / GATE_ROWS));
+  const slots = Math.min(n, cols * GATE_ROWS);
+  const rows = Math.ceil(slots / cols);
+  const pitch = Math.max(2, Math.min(15, Math.floor(room / rows)));
   const h = Math.max(1, pitch - 2);
+  const left = 6;
+  const span = 14;
+  const w = cols === 1 ? span : Math.max(1, Math.floor((span + 1) / cols) - 1);
   return sites.map((s, index) => {
-    const y = top + index * pitch;
-    return { id: s.id, index, x: 6, y, w: 14, h, exit: [20, y + h - 1], numbered: pitch >= 8 };
+    const slot = index % slots;
+    const col = Math.floor(slot / rows);
+    const y = top + (slot % rows) * pitch;
+    const x = left + col * (w + 1);
+    return { id: s.id, index, x, y, w, h, exit: [left + span, y + h - 1], numbered: cols === 1 && pitch >= 8 };
   });
 }
 
@@ -439,17 +541,55 @@ export function areaBox(area) {
 }
 
 /**
- * Where the k-th person in a bin rests: four to a row, filling from the
- * bottom. A slot past the last is the last again.
+ * Where the k-th person in a bin rests, filling from the bottom: four to a
+ * row below the bin's upright plate, then two to a row in the left columns
+ * beside it, so nobody rests under the plate. A slot past the last is the
+ * last again.
  *
  * @param {number} b  Index in `BINS`.
  * @param {number} k
+ * @param {number} [clearBelow]  The y the bin's plate ends at (from `buildWorld`'s `bins`). Default: no plate.
  * @returns {number[]}  `[x, y]`.
  */
-export function binSlot(b, k) {
+export function binSlot(b, k, clearBelow = HALL.binTop) {
   const box = binBox(b);
-  const j = Math.max(0, Math.min(k, BIN_CAPACITY - 1));
-  return [box.x + 4 + (j % BIN_COLS) * 4, HALL.floor - 1 - Math.floor(j / BIN_COLS) * 4];
+  const wide = wideRows(clearBelow);
+  const j = Math.max(0, Math.min(k, binCapacity(clearBelow) - 1));
+  let row;
+  let col;
+  if (j < wide * BIN_COLS) {
+    row = Math.floor(j / BIN_COLS);
+    col = j % BIN_COLS;
+  } else {
+    row = wide + Math.floor((j - wide * BIN_COLS) / 2);
+    col = (j - wide * BIN_COLS) % 2;
+  }
+  return [box.x + 4 + col * 4, HALL.floor - 1 - row * 4];
+}
+
+/**
+ * The bin names, for plates and cards: the palette's status names, and a
+ * name for the bin of those still on study at the close.
+ *
+ * @param {string} outcome  One of `BINS`.
+ * @param {(status: string) => string} name  The palette's status name.
+ * @returns {string}
+ */
+export function binName(outcome, name) {
+  if (outcome === 'ongoing') return 'On study at close';
+  return BINS.includes(outcome) ? name(outcome) : String(outcome);
+}
+
+/**
+ * The box a bin's upright plate covers: its name and room for a count of
+ * up to three digits and a space.
+ *
+ * @param {{plateX: number}} bin  From `binBox`.
+ * @param {string} text  The name the plate shows.
+ * @returns {{x: number, y: number, w: number, h: number}}
+ */
+export function binPlateBox(bin, text) {
+  return plateBox(bin.plateX, HALL.binTop + 2, 'c', String(text).length + 4, true);
 }
 
 /**
@@ -523,10 +663,17 @@ export function assignSeats(stays) {
  * - `seats`: each participant's bench and ward seat, and their place in their
  *   bin; `serious`: the adverse events a `Raw_AE`-style row marks as serious.
  *
+ * - `bins`: each bin's box, the name on its plate and `clearBelow`, the y its
+ *   plate ends at, under which people rest four across.
+ *
  * @param {object} study  A valid study (the replay checks it).
+ * @param {object} [options]
+ * @param {(outcome: string) => string} [options.binName]  The name a bin plate shows. Default: the
+ *   shared palette's status names.
  * @returns {object}
  */
-export function buildWorld(study) {
+export function buildWorld(study, options = {}) {
+  const nameOfBin = options.binName || ((o) => binName(o, (s) => statusName(s)));
   const lastDay = study.meta.endDay;
   const stationOf = stationsOfEvents(study);
   const eventsById = new Map(study.events.map((e) => [e.id, e]));
@@ -632,7 +779,12 @@ export function buildWorld(study) {
 
   const gates = layoutGates(study.sites);
   const gateBySite = new Map(gates.map((g) => [g.id, g]));
-  const bins = BINS.map((_, b) => binBox(b));
+  const bins = BINS.map((outcome, b) => {
+    const box = binBox(b);
+    const plate = nameOfBin(outcome);
+    const pb = binPlateBox(box, plate);
+    return { ...box, plate, clearBelow: pb.y + pb.h };
+  });
 
   // what a point can hit, in the order it is tried (people are tried first, by the hit test)
   const regions = [];
@@ -705,7 +857,10 @@ export function restOf(world, p, status, day) {
   if (place === 'waiting') return null;
   let pos;
   if (place === 'bench' || place === 'ward') pos = seatOf(place, world.seats[place].get(p.id) ?? 0);
-  else pos = binSlot(BINS.indexOf(place), world.seats.bin.get(p.id) ?? 0);
+  else {
+    const b = BINS.indexOf(place);
+    pos = binSlot(b, world.seats.bin.get(p.id) ?? 0, world.bins[b].clearBelow);
+  }
   return { id: p.id, site: p.site, status, place, x: pos[0], y: pos[1] };
 }
 
@@ -729,7 +884,7 @@ export function sceneAt(world, state) {
   const day = state.day;
   const people = [];
   const binCounts = BINS.map(() => 0);
-  const areas = { bench: 0, ward: 0 };
+  const areas = Object.assign(Object.create(null), { bench: 0, ward: 0 });
   for (const p of world.study.participants) {
     const r = restOf(world, p, state.statuses.get(p.id), day);
     if (!r) continue;
@@ -828,7 +983,7 @@ export function cartPath(world, entry, surface = HALL.tankBottom - 1) {
 }
 
 /**
- * Where a cartridge is after travelling `d` pixels along its path. Before the
+ * Where a cartridge is after traveling `d` pixels along its path. Before the
  * start it is at the start; past the end, at the end.
  *
  * @param {ReturnType<typeof cartPath>} path
@@ -897,13 +1052,14 @@ export function lapPoints(n = 32) {
  * point marked `flash` with the station's key, where it lights as they
  * arrive), and on to where they rest. A newcomer starts at their site's gate
  * and comes down its ramp. Screen failures ride the lift and the overhead
- * rail to their bin; everyone else walks to their bin and climbs in. Someone
+ * rail to their bin; everyone else walks to their bin and climbs in. The
+ * last point into a bin is marked `drop`: they fall to their place. Someone
  * already in a bin does not move.
  *
  * @param {?{place: string, x: number, y: number}} from  Where they rested before, or null for a newcomer.
  * @param {string[]} stops  From `dayStops`.
  * @param {{place: string, x: number, y: number}} to     Where they rest after.
- * @returns {Array<{x: number, y: number, flash?: string, ride?: boolean, top?: boolean}>}
+ * @returns {Array<{x: number, y: number, flash?: string, ride?: boolean, top?: boolean, drop?: boolean}>}
  */
 export function walkPoints(from, stops, to) {
   if (from && BINS.includes(from.place)) return [];
@@ -938,12 +1094,12 @@ export function walkPoints(from, stops, to) {
     add(HALL.lift, HALL.rail);
     add(b.entry, HALL.rail);
     add(b.entry, HALL.binTop + 2);
-    add(to.x, to.y);
+    add(to.x, to.y, { drop: true });
   } else {
     const b = binBox(BINS.indexOf(to.place));
     add(b.entry, FY);
     add(b.entry, HALL.binTop - 2);
-    add(to.x, to.y);
+    add(to.x, to.y, { drop: true });
   }
   // drop points that repeat the one before, keeping any station they mark
   const out = [];
@@ -1103,18 +1259,18 @@ export function rowsOf(world, table, participantId, day) {
  * beside their gate.
  *
  * @param {ReturnType<typeof buildWorld>} world
- * @param {(outcome: string) => string} binName  The name a bin plate shows.
+ * @param {(outcome: string) => string} [nameOf]  The name a bin plate shows. Default: the world's.
  * @returns {Array<{kind: string, id: string, text: string, x: number, y: number, anchor: string,
  *   vertical: boolean, box: {x: number, y: number, w: number, h: number}}>}
  */
-export function platesOf(world, binName) {
+export function platesOf(world, nameOf) {
   const out = [];
   const add = (kind, id, text, x, y, anchor, vertical = false, extra = 0, lines = 1) =>
     out.push({ kind, id, text, x, y, anchor, vertical, box: plateBox(x, y, anchor, Math.max(text.length + extra, lines > 1 ? 5 : 0), vertical, lines) });
   for (const s of STATIONS) add('station', s.key, s.name, s.label[0], s.label[1], s.label[2]);
   // area plates show their count beside the name: room for three digits and a space
   for (const key of Object.keys(AREAS)) add('area', key, AREA_NAMES[key], AREA_LABELS[key][0], AREA_LABELS[key][1], AREA_LABELS[key][2], false, 4);
-  for (const t of world.tanks) add('tank', t.table, t.label, t.cx, HALL.labelTop[t.row], 'c', false, 0, 2);
-  for (const b of world.bins) add('bin', b.outcome, binName(b.outcome), b.plateX, HALL.binTop + 2, 'c', true, 4);
+  for (const t of world.tanks) add('tank', t.table, t.label, t.lx ?? t.cx, HALL.labelTop[t.row], 'c', false, 0, 2);
+  for (const b of world.bins) add('bin', b.outcome, nameOf ? nameOf(b.outcome) : b.plate, b.plateX, HALL.binTop + 2, 'c', true, 4);
   return out;
 }
