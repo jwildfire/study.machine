@@ -120,6 +120,9 @@ test('core modules use no network, storage, eval, dynamic import, HTML strings o
 
 test('views keep the same rules as core', () => {
   assert.ok(viewJs.length >= 4);
+  for (const folder of ['classic', 'under-city']) {
+    assert.ok(viewJs.some((f) => relative(ROOT, f).startsWith(join('views', folder) + '/')), `views/${folder} is scanned`);
+  }
   for (const file of viewJs) {
     assert.deepEqual(problemsIn(readFileSync(file, 'utf8')), [], relative(ROOT, file));
   }

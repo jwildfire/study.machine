@@ -1,0 +1,190 @@
+/* The "under the city" view. The host page links this file next to
+   core/stage.css. Positions are in stage pixels (960 x 600): the stage scales
+   the whole box, so nothing here listens for the window's size. */
+
+.sm-under-layer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 960px;
+  height: 600px;
+  pointer-events: none;
+  font: 600 16px/1 ui-monospace, "IBM Plex Mono", Menlo, Consolas, monospace;
+}
+
+.sm-under-plates {
+  position: absolute;
+  inset: 0;
+}
+
+/* a label you can hover, focus or click; centered on its point */
+.sm-under-plate {
+  position: absolute;
+  transform: translateX(-50%);
+  pointer-events: auto;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  margin: 0;
+  padding: 1px 3px;
+  white-space: nowrap;
+  font: 600 9px/1.05 ui-monospace, "IBM Plex Mono", Menlo, Consolas, monospace;
+  color: #15171a;
+  background: #f6f3ea;
+  border: 1px solid #2a2d33;
+  border-radius: 0;
+  box-shadow: 1px 1px 0 rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+}
+
+.sm-under-plate:hover,
+.sm-under-plate:focus-visible {
+  background: #fff7c2;
+  outline: 2px solid #ffe36b;
+  outline-offset: 0;
+}
+
+.sm-under-plate-count:empty {
+  display: none;
+}
+
+.sm-under-plate-station {
+  font-size: 9px;
+  padding: 1px 2px;
+}
+
+.sm-under-plate-building,
+.sm-under-plate-site {
+  flex-direction: row;
+  gap: 3px;
+  color: #ffffff;
+  background: #1f3a6e;
+  border-color: #0d1a33;
+}
+
+.sm-under-plate-site {
+  font-size: 10px;
+}
+
+.sm-under-plate-shut {
+  background: #4a4f57;
+}
+
+.sm-under-plate-tank {
+  font-size: 9px;
+  color: #e8ecf0;
+  background: #1d2128;
+  border-color: #5a616b;
+}
+
+.sm-under-plate-area {
+  background: #e9f4dc;
+}
+
+/* the database's caption, centered on its point, above the header pipe */
+.sm-under-caption {
+  position: absolute;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font: 600 9px/1 ui-monospace, "IBM Plex Mono", Menlo, Consolas, monospace;
+  color: #c3c7cb;
+}
+
+/* over the park's sky, clear of the data management mast and its label */
+.sm-under-stamp {
+  position: absolute;
+  left: 712px;
+  top: 4px;
+  padding: 4px 8px;
+  font: 700 12px/1 ui-monospace, "IBM Plex Mono", Menlo, Consolas, monospace;
+  letter-spacing: 0.04em;
+  color: #c23b32;
+  background: rgba(246, 243, 234, 0.95);
+  border: 2px solid #c23b32;
+  transform: rotate(-4deg);
+  opacity: 0.75;
+}
+
+.sm-under-stamp-fresh {
+  opacity: 1;
+}
+
+.sm-under-stamp[hidden],
+.sm-under-card[hidden] {
+  display: none;
+}
+
+/* the hover and click card */
+.sm-under-card {
+  position: absolute;
+  z-index: 2;
+  max-width: 340px;
+  padding: 6px 8px;
+  font: 400 12px/1.35 ui-monospace, "IBM Plex Mono", Menlo, Consolas, monospace;
+  color: #15171a;
+  background: #f6f3ea;
+  border: 2px solid;
+  border-color: #ffffff #2a2d33 #2a2d33 #ffffff;
+  box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.4);
+  pointer-events: none;
+  overflow-wrap: anywhere;
+}
+
+.sm-under-card:focus {
+  outline: none;
+}
+
+.sm-under-card-pinned {
+  border-color: #ffe36b;
+}
+
+.sm-under-card-title {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin-bottom: 3px;
+  font-weight: 700;
+  color: #1f3a6e;
+}
+
+.sm-under-card-tag {
+  font-weight: 400;
+  color: #555555;
+}
+
+.sm-under-card-line {
+  margin: 2px 0;
+}
+
+.sm-under-card-key,
+.sm-under-card-caption {
+  color: #555555;
+}
+
+.sm-under-card-caption {
+  margin-top: 5px;
+}
+
+.sm-under-card-row {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0 8px;
+  margin: 2px 0 0;
+  font-size: 11px;
+}
+
+.sm-under-card-row dt {
+  color: #555555;
+}
+
+.sm-under-card-row dd {
+  margin: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sm-under-layer * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

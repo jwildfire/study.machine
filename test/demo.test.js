@@ -6,6 +6,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createFakeDocument } from './helpers/fake-dom.js';
+import { tinyStudy } from './fixtures/tiny-study.js';
+import { createReplay } from '../core/replay.js';
+import { buildWorld, sceneAt } from '../views/under-city/world.js';
 
 const prebuilt = JSON.parse(readFileSync(fileURLToPath(new URL('../vendor/datasim/0.1.0/prebuilt.json', import.meta.url)), 'utf8'));
 const DEMO_URL = new URL('../demo/demo.js', import.meta.url).href;
@@ -96,6 +99,12 @@ async function startDemo({ answers, breakFirstCanvas = false }) {
     play() {
       one('demo-play').dispatch('click');
     },
+    pickView(index) {
+      const sel = host.byClass('demo-picker')[1];
+      sel.value = String(index);
+      sel.dispatch('change');
+    },
+    host,
   };
 }
 
@@ -147,4 +156,28 @@ test('a view that cannot show the datasim study is reported as that, not as a fa
   assert.match(page.note(), /^The datasim study loaded, but the view could not show it \(no canvas here\)\. Showing the made-up fixture instead\./);
   assert.doesNotMatch(page.note(), /Could not load/);
   assert.match(page.readout(), /^Day 0 of 120 /);
+});
+
+test('the under-the-city view mounts from the picker on the datasim study and on the fixture', async () => {
+  const page = await startDemo({ answers: ['ok'] });
+  await page.answer();
+  assert.equal(page.picker(), 'datasim');
+  page.pickView(1);
+  assert.equal(page.host.byClass('demo-problems')[0].textContent, '');
+  assert.equal(page.host.byClass('sm-stage-pixel').length, 1, 'a pixel stage');
+  assert.equal(page.host.byClass('sm-under-plate-tank').length, 23, 'a tank per datasim table');
+  page.jump(120);
+  page.pick('fixture');
+  assert.equal(page.picker(), 'fixture');
+  assert.equal(page.host.byClass('sm-stage-pixel').length, 1, 'still the pixel view');
+  assert.equal(page.host.byClass('sm-under-plate-tank').length, 6, 'a tank per fixture table');
+  assert.match(page.readout(), /^Day 0 of 120 /);
+  // a click on a person follows them in the panel
+  page.jump(60);
+  const fixture = tinyStudy();
+  const person = sceneAt(buildWorld(fixture), createReplay(fixture).at(60)).people.find((p) => p.id === 'P005');
+  page.host.byClass('sm-stage')[0].rect = { left: 0, top: 0, width: 960, height: 600 };
+  page.host.byClass('sm-stage-canvas')[0].dispatch('click', { clientX: (person.x + 1) * 2, clientY: (person.y + 2) * 2 });
+  assert.equal(page.host.byClass('demo-selection')[0].textContent, 'Following P005 at site S03.');
+  assert.deepEqual(page.doc.forbidden, []);
 });

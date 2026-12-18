@@ -303,6 +303,11 @@ function start(host) {
       } else {
         selection.textContent = `Site ${sel.id} (${site ? site.name : sel.id}): nobody screened there by day ${day}.`;
       }
+    } else if (sel.kind === 'participant') {
+      const p = participantById(study, sel.id);
+      panel.follow(sel.id);
+      followParticipant(sel.id);
+      selection.textContent = p ? `Following ${p.id} at site ${p.site}.` : `Following ${sel.id}.`;
     } else if (sel.kind === 'department') {
       const named = (study.departments || []).find((d) => d.id === sel.id);
       selection.textContent = `Department: ${named && named.name ? named.name : sel.id}.`;
