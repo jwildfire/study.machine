@@ -13,6 +13,7 @@ import * as underCity from './under-city/index.js';
 import * as subway from './subway/index.js';
 import * as flow from './flow/index.js';
 import * as factory from './factory/index.js';
+import * as tree from './tree/index.js';
 
 /**
  * Every view, with the stylesheet it needs (a path relative to this folder, or null).
@@ -24,4 +25,5 @@ export const VIEWS = Object.freeze([
   Object.freeze({ view: subway, css: 'subway/subway.css' }),
   Object.freeze({ view: flow, css: 'flow/flow.css' }),
   Object.freeze({ view: factory, css: 'factory/factory.css' }),
+  Object.freeze({ view: tree, css: 'tree/tree.css' }),
 ]);
