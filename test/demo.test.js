@@ -9,6 +9,7 @@ import { createFakeDocument } from './helpers/fake-dom.js';
 import { tinyStudy } from './fixtures/tiny-study.js';
 import { createReplay } from '../core/replay.js';
 import { buildWorld, sceneAt } from '../views/under-city/world.js';
+import * as subwayWorld from '../views/subway/world.js';
 
 const prebuilt = JSON.parse(readFileSync(fileURLToPath(new URL('../vendor/datasim/0.1.0/prebuilt.json', import.meta.url)), 'utf8'));
 const DEMO_URL = new URL('../demo/demo.js', import.meta.url).href;
@@ -179,5 +180,34 @@ test('the under-the-city view mounts from the picker on the datasim study and on
   page.host.byClass('sm-stage')[0].rect = { left: 0, top: 0, width: 960, height: 600 };
   page.host.byClass('sm-stage-canvas')[0].dispatch('click', { clientX: (person.x + 1) * 2, clientY: (person.y + 2) * 2 });
   assert.equal(page.host.byClass('demo-selection')[0].textContent, 'Following P005 at site S03.');
+  assert.deepEqual(page.doc.forbidden, []);
+});
+
+test('the subway map mounts from the picker on the datasim study and on the fixture', async () => {
+  const page = await startDemo({ answers: ['ok'] });
+  await page.answer();
+  assert.equal(page.picker(), 'datasim');
+  page.pickView(2);
+  assert.equal(page.host.byClass('demo-problems')[0].textContent, '');
+  assert.equal(page.host.byClass('sm-stage-pixel').length, 1, 'a pixel stage');
+  assert.equal(page.host.byClass('sm-subway-plate-platform').length, 23, 'a platform per datasim table');
+  page.jump(200);
+  page.pick('fixture');
+  assert.equal(page.picker(), 'fixture');
+  assert.equal(page.host.byClass('sm-stage-pixel').length, 1, 'still the pixel view');
+  assert.equal(page.host.byClass('sm-subway-plate-platform').length, 6, 'a platform per fixture table');
+  assert.match(page.readout(), /^Day 0 of 120 /);
+  // a click on a dot follows them in the panel; a click on a platform names its table
+  page.jump(60);
+  const fixture = tinyStudy();
+  const world = subwayWorld.buildWorld(fixture);
+  const person = subwayWorld.sceneAt(world, createReplay(fixture).at(60)).people.find((p) => p.id === 'P005');
+  page.host.byClass('sm-stage')[0].rect = { left: 0, top: 0, width: 960, height: 600 };
+  const canvas = page.host.byClass('sm-stage-canvas')[0];
+  canvas.dispatch('click', { clientX: person.x * 2, clientY: person.y * 2 });
+  assert.equal(page.host.byClass('demo-selection')[0].textContent, 'Following P005 at site S03.');
+  const lb = world.platformByTable.get('LB');
+  canvas.dispatch('click', { clientX: lb.cx * 2, clientY: (subwayWorld.MAP.platformTop + 20) * 2 });
+  assert.equal(page.host.byClass('demo-selection')[0].textContent, 'table: LB.');
   assert.deepEqual(page.doc.forbidden, []);
 });
