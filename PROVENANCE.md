@@ -117,5 +117,5 @@ The study object keeps the raw table names of the data it is given; nothing here
   (`Raw_AE`, `Raw_SUBJ`, `Raw_ENROLL`, ...), and the adapter keeps those names. The palette in
   `core/palette.js` lists the same 23 tables by their short names (`SUBJ`, `ENROLL`, ...; `Raw_AE`
   as it is).
-- The two planned tables in the palette, `BURDEN` and `SDRWORKLOAD`, come from gsm.datasim's
-  public repository (https://github.com/Gilead-Public/gsm.datasim, `dev` branch).
+- The palette also lists two planned tables, `BURDEN` and `SDRWORKLOAD`, that datasim v0.1.0
+  does not write.

@@ -87,11 +87,19 @@ study.meta.sourceInfo;                         // what was trimmed, dropped or r
 - Participants are the participant events, with their `Raw_SUBJ`, `Raw_ENROLL`,
   `Raw_Randomization`, `Raw_STUDCOMP` and `Raw_Death` rows. Outcomes: screen failure when
   `Raw_ENROLL` says not enrolled, died with a death row, completed or withdrew from
-  `Raw_STUDCOMP`, otherwise ongoing.
+  `Raw_STUDCOMP`, otherwise ongoing. Only rows entered by `as_of` count, so nothing recorded
+  after it decides an outcome.
 - Events are datasim's event log; tables keep datasim's names, columns and values. Each table names
   `entered_dt` as its day column, so the replay counts a row from the day it reached the database.
-- The prebuilt study is trimmed (two tables and the event log). The adapter never throws on what
-  is missing: it drops or relinks, and counts each case in `meta.sourceInfo`.
+- The prebuilt study is trimmed (two tables and the event log). datasim keeps the first rows in id
+  order, so a trimmed table holds the earliest participants only; `meta.sourceInfo.tables` says how
+  many participants and through which entry date.
+- The adapter never throws on missing or stray rows and events: it drops or relinks them, and
+  counts each case in `meta.sourceInfo`. It throws a `TypeError` only when the input is not a
+  datasim prebuilt study with usable start and as-of dates.
+- Table colors and the classic city's Data cleaning building do not map datasim's names yet
+  (`Raw_` table names; event types such as `entry`, `query` and `datachg`): most tables show in
+  the fallback grey and that building stays dark. The demo's data note says so.
 
 The comments in `adapter/datasim.js` give every rule.
 
@@ -100,9 +108,10 @@ The comments in `adapter/datasim.js` give every rule.
 The demo page lives in `demo/`. Its data picker offers datasim 0.1.0's study (seed 1, 100
 participants, the default) and the made-up test fixture (8 participants). The datasim study is
 fetched from the site's own copy in `vendor/`, run through the adapter and replayed; if it cannot
-be loaded, the page says so and plays the fixture. A note on the page says the data is simulated
-and what was trimmed. The study plays with the classic view, a clock (play, pause, 1, 7 or 30
-days a second, a day slider and jump to a day) and the follow panel. Clicking a site follows its first participant; picking a participant or an event in the
+be loaded, or a view cannot show it, the page says which and plays the fixture. A note on the
+page says the data is simulated and what was trimmed. The study plays with the classic view, a
+clock (play, pause, 1, 7 or 30 days a second, a day slider and jump to a day) and the follow
+panel. Clicking a site follows its first participant; picking a participant or an event in the
 panel outlines their site in the city.
 
 It needs no build: serve the repository root with any static file server and open `/demo/` in
@@ -130,8 +139,8 @@ arithmetic, the DOM helper's refusals, the follow panel's logic and DOM, and the
 layout, lit buildings, hit test and mount contract, using a tiny stand-in document and a
 recording canvas instead of a browser. The datasim tests run the adapter, the replay and the follow
 panel on the vendored study (read from disk) and check the vendored files against their sha256
-values. Source checks hold core, the views, the adapter, the demo, the pages and the workflow files
-to the rules below.
+values. The demo's data choice runs on the stand-in document with a stub fetch. Source checks hold
+core, the views, the adapter, the demo, the pages and the workflow files to the rules below.
 
 ## Rules the code keeps
 
