@@ -24,6 +24,7 @@ const under = (dir) => files.filter((f) => relative(ROOT, f).startsWith(dir + '/
 const coreJs = under('core');
 const viewJs = under('views');
 const demoJs = under('demo');
+const adapterJs = under('adapter');
 
 const FORBIDDEN = [
   [/\bfetch\s*\(/, 'fetch'],
@@ -117,6 +118,22 @@ test('views keep the same rules as core', () => {
   }
 });
 
+test('the adapter keeps the same rules as core, and is pure', () => {
+  assert.ok(adapterJs.length >= 1);
+  for (const file of adapterJs) {
+    const src = readFileSync(file, 'utf8');
+    const rel = relative(ROOT, file);
+    assert.deepEqual(problemsIn(src), [], rel);
+    const code = stripComments(src, { strings: 'blank' });
+    for (const [pattern, what] of [
+      [/ownerDocument|createElement|addEventListener|requestAnimationFrame/, 'DOM'],
+      [/\bDate\.now\b|\bnew Date\(\s*\)|Math\.random|\bperformance\b|\bcrypto\b/, 'clock or randomness'],
+    ]) {
+      assert.doesNotMatch(code, pattern, `${rel} uses the ${what}`);
+    }
+  }
+});
+
 test('the demo keeps the same rules, except that its host page may find its own element', () => {
   assert.ok(demoJs.length >= 2);
   for (const file of demoJs) {
@@ -132,7 +149,8 @@ test('the demo keeps the same rules, except that its host page may find its own 
 });
 
 test('every source file can be scanned', () => {
-  for (const file of files.filter((f) => extname(f) === '.js')) {
+  // vendor/ holds data copied from elsewhere, not source
+  for (const file of files.filter((f) => extname(f) === '.js' && !relative(ROOT, f).startsWith('vendor/'))) {
     assert.doesNotThrow(() => stripComments(readFileSync(file, 'utf8'), { strings: 'blank' }), relative(ROOT, file));
   }
 });
@@ -141,6 +159,7 @@ test('views and the demo import only fixed relative paths inside the repository'
   const allowed = [
     [viewJs, /^(?:\.\/[a-z-]+(?:\/[a-z-]+)?\.js|\.\.\/\.\.\/core\/[a-z-]+\.js)$/],
     [demoJs, /^(?:\.\.\/(?:core|views|test\/fixtures)\/[a-z-]+|\.\/[a-z-]+)\.js$/],
+    [adapterJs, /^\.\.\/core\/[a-z-]+\.js$/],
   ];
   for (const [list, pattern] of allowed) {
     for (const file of list) {
@@ -161,8 +180,8 @@ test('core imports only core modules, by fixed relative paths', () => {
   }
 });
 
-test('every export in core and the views has a JSDoc comment', () => {
-  for (const file of [...coreJs, ...viewJs]) {
+test('every export in core, the views and the adapter has a JSDoc comment', () => {
+  for (const file of [...coreJs, ...viewJs, ...adapterJs]) {
     if (file.endsWith('index.js')) continue; // re-exports only
     const src = readFileSync(file, 'utf8');
     for (const m of src.matchAll(/^export (?:const|function|class) (\w+)/gm)) {
