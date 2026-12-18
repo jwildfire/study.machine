@@ -11,6 +11,7 @@ import { createReplay } from '../core/replay.js';
 import { buildWorld, sceneAt } from '../views/under-city/world.js';
 import * as subwayWorld from '../views/subway/world.js';
 import { VIEWS } from '../views/index.js';
+import * as factoryWorld from '../views/factory/world.js';
 
 const prebuilt = JSON.parse(readFileSync(fileURLToPath(new URL('../vendor/datasim/0.1.0/prebuilt.json', import.meta.url)), 'utf8'));
 const DEMO_URL = new URL('../demo/demo.js', import.meta.url).href;
@@ -239,5 +240,34 @@ test('the flow chart mounts from the picker as the fourth view, on the datasim s
   chart.dispatch('click', { target: bar });
   assert.equal(page.host.byClass('demo-selection')[0].textContent, 'table: LB.');
   assert.ok(page.host.byClass('sm-flow-me').length === 1, 'the followed circle is marked');
+  assert.deepEqual(page.doc.forbidden, []);
+});
+
+test('the factory mounts from the picker as the fifth view, on the datasim study and on the fixture', async () => {
+  const page = await startDemo({ answers: ['ok'] });
+  await page.answer();
+  assert.equal(page.picker(), 'datasim');
+  page.pickView(4);
+  assert.equal(page.host.byClass('demo-problems')[0].textContent, '');
+  assert.equal(page.host.byClass('sm-stage-pixel').length, 1, 'a pixel stage');
+  assert.equal(page.host.byClass('sm-factory-plate-tank').length, 23, 'a tank per datasim table');
+  page.jump(365);
+  page.pick('fixture');
+  assert.equal(page.picker(), 'fixture');
+  assert.equal(page.host.byClass('sm-stage-pixel').length, 1, 'still the pixel view');
+  assert.equal(page.host.byClass('sm-factory-plate-tank').length, 6, 'a tank per fixture table');
+  assert.match(page.readout(), /^Day 0 of 120 /);
+  // a click on a person follows them in the panel; a click on a tank names its table
+  page.jump(60);
+  const fixture = tinyStudy();
+  const world = factoryWorld.buildWorld(fixture);
+  const person = factoryWorld.sceneAt(world, createReplay(fixture).at(60)).people.find((p) => p.id === 'P005');
+  page.host.byClass('sm-stage')[0].rect = { left: 0, top: 0, width: 960, height: 600 };
+  const canvas = page.host.byClass('sm-stage-canvas')[0];
+  canvas.dispatch('click', { clientX: person.x * 2, clientY: (person.y - 2) * 2 });
+  assert.equal(page.host.byClass('demo-selection')[0].textContent, 'Following P005 at site S03.');
+  const lb = world.tankByTable.get('LB');
+  canvas.dispatch('click', { clientX: lb.cx * 2, clientY: (factoryWorld.HALL.tankTop + 20) * 2 });
+  assert.equal(page.host.byClass('demo-selection')[0].textContent, 'table: LB.');
   assert.deepEqual(page.doc.forbidden, []);
 });
