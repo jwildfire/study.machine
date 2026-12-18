@@ -8,7 +8,7 @@
  *   departments:  [{ id, name }]                                   optional
  *   participants: [{ id, site, screenDay, enrollDay, randDay, arm, endDay, outcome }],
  *   events:       [{ id, parent, type, workflow, day, participant, site }],
- *   tables:       { <TableName>: { columns: [...], rows: [[...]], eventIdColumn } },
+ *   tables:       { <TableName>: { columns: [...], rows: [[...]], eventIdColumn, dayColumn? } },
  *   snapshots:    [day, ...]
  * }
  * ```
@@ -16,6 +16,10 @@
  * Days are whole numbers counted from `meta.startDate` (day 0) to `meta.endDay`.
  * Table names are datasim's (`Raw_AE`, `SUBJ`, ...); rows carry real columns.
  * Every row names the event that wrote it in its `eventIdColumn`.
+ * A table may also name a `dayColumn` holding each row's date as `YYYY-MM-DD`
+ * (for example the day the row reached the database). The replay then counts a
+ * row from that day instead of its event's day; a row whose cell is empty
+ * (`null` or `undefined`) falls back to its event's day.
  *
  * Participant fields:
  *
@@ -67,6 +71,20 @@ export function parseDate(text) {
   const back = new Date(ms);
   if (back.getUTCFullYear() !== y || back.getUTCMonth() !== mo - 1 || back.getUTCDate() !== d) return NaN;
   return ms;
+}
+
+/**
+ * The study day of a calendar date: whole days after `meta.startDate`.
+ *
+ * @param {{meta: {startDate: string}}} study
+ * @param {string} text  A date as `YYYY-MM-DD`.
+ * @returns {number}  The day (may be negative), or NaN if either date is not usable.
+ */
+export function dayOfDate(study, text) {
+  const start = parseDate(study && study.meta && study.meta.startDate);
+  const ms = parseDate(text);
+  if (Number.isNaN(start) || Number.isNaN(ms)) return NaN;
+  return Math.round((ms - start) / DAY_MS);
 }
 
 /**
@@ -239,6 +257,11 @@ export function validateStudy(study) {
       if (new Set(t.columns).size !== t.columns.length) add(`${p}.columns`, 'has a repeated column');
       const col = t.columns.indexOf(t.eventIdColumn);
       if (col < 0) add(`${p}.eventIdColumn`, 'must name one of the columns');
+      let dayCol = -1;
+      if (t.dayColumn != null) {
+        dayCol = t.columns.indexOf(t.dayColumn);
+        if (dayCol < 0) add(`${p}.dayColumn`, 'must name one of the columns when given');
+      }
       if (!Array.isArray(t.rows)) {
         add(`${p}.rows`, 'must be an array');
         continue;
@@ -249,6 +272,9 @@ export function validateStudy(study) {
           return;
         }
         if (col >= 0 && !events.has(r[col])) add(`${p}.rows[${j}]`, `names unknown event ${JSON.stringify(r[col])}`);
+        if (dayCol >= 0 && r[dayCol] != null && !inRange(dayOfDate(study, r[dayCol]))) {
+          add(`${p}.rows[${j}]`, `${t.dayColumn} must be a date within the study, or empty`);
+        }
       });
     }
   }
