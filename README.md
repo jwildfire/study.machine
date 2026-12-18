@@ -23,6 +23,7 @@ up by hand (the test fixture). None of it comes from a real study, site or perso
 | `core/follow-panel.js`, `core/follow-panel.css` | A panel that follows one participant: facts, timeline, selected event with its rows, and a row tally. |
 | `core/index.js` | The public API in one import. |
 | `views/classic/` | The classic city view: Sim Study's isometric city, ported to the contract (see `PROVENANCE.md`). |
+| `views/under-city/` | The "under the city" view: a pixel-art cross-section with the sites above ground and the stations, pipes and table tanks below. |
 | `views/index.js` | The list of views a host offers. |
 | `adapter/datasim.js` | Turns datasim's prebuilt study (`datasim-prebuilt/1`) into a study object. Pure: no DOM, no network. |
 | `vendor/datasim/0.1.0/` | datasim 0.1.0's prebuilt study and license, copied unchanged (see `SOURCE.md` there). |
@@ -31,7 +32,7 @@ up by hand (the test fixture). None of it comes from a real study, site or perso
 | `test/` | Tests, and a tiny hand-written study used by them (`test/fixtures/tiny-study.js`). |
 | `.github/workflows/` | CI (`check.yaml`, job `views-check`: the tests on Node 22) and the Pages deploy (`pages.yaml`). |
 | `hosts.md` | Every outside host the repository or its CI touches, and why. |
-| `PROVENANCE.md` | Where the classic city, the vendored datasim study and the table names come from. |
+| `PROVENANCE.md` | Where the classic city, the under-the-city view, the vendored datasim study and the table names come from. |
 
 ## The view contract, in short
 
@@ -101,16 +102,45 @@ study.meta.sourceInfo;                         // what was trimmed, dropped or r
 
 The comments in `adapter/datasim.js` give every rule.
 
+## The under-the-city view
+
+`views/under-city/` is a pixel view (480 x 300, shown at 2x). It reads only the study object and
+`createReplay(study)`.
+
+- Above ground: one building per site (windows light as the site enrolls), and the sponsor, lab
+  and data management buildings. People appear when they are screened and stand at their site;
+  once their outcome is final they move to one of four park areas: screen failure, completed,
+  withdrew, died.
+- Underground: one station per workflow that handled the study's events, and one tank per raw
+  table (23 for datasim). A datasim leaf workflow (`raw_...`) counts at the station of the event
+  that called it, so lab results arrive at `lab_panel` and data changes at `data_entry`. Each row
+  travels as a cartridge from its door, through its station, into its table's tank, on the day it
+  enters the study (the table's `dayColumn` date, else its event's day). Tanks fill by the square
+  root of their rows against the largest table.
+- `setDay` places everything at rest for that day, in any order. When the host steps forward by
+  exactly one day, that day's cartridges (at most 140 at once) and walkers animate, unless motion
+  is reduced. The animation frames stop when nothing moves.
+- `follow` dims everyone else, marks the participant in yellow and frames their cartridges.
+- Clicking a person sends `participant`, a site building `site`, a tank `table`, and the sponsor,
+  lab or data management building `department` when `study.departments` names one for it.
+  Stations and park areas show a card only. Hover cards and pinned cards sit inside the stage;
+  Escape closes a pinned card. The labels over the canvas are buttons, so the keyboard reaches
+  the same cards and selects.
+- A tank's card shows the latest row the table holds by the day, with its real columns and values.
+- A snapshot stamp shows only when the study has snapshot days.
+- Colors that carry meaning come from `core/palette.js`; the scenery has its own colors.
+
 ## Running the demo
 
 The demo page lives in `demo/`. Its data picker offers datasim 0.1.0's study (seed 1, 100
 participants, the default) and the made-up test fixture (8 participants). The datasim study is
 fetched from the site's own copy in `vendor/`, run through the adapter and replayed; if it cannot
 be loaded, or a view cannot show it, the page says which and plays the fixture. A note on the
-page says the data is simulated and what was trimmed. The study plays with the classic view, a
-clock (play, pause, 1, 7 or 30 days a second, a day slider and jump to a day) and the follow
-panel. Clicking a site follows its first participant; picking a participant or an event in the
-panel outlines their site in the city.
+page says the data is simulated and what was trimmed. The study plays in the view picked (the
+classic city or under the city), with a clock (play, pause, 1, 7 or 30 days a second, a day slider
+and jump to a day) and the follow panel. Clicking a site follows its first participant, and
+clicking a person under the city follows them; picking a participant or an event in the panel
+outlines their site in the classic city and marks them under the city.
 
 It needs no build: serve the repository root with any static file server and open `/demo/` in
 a browser. For example:
@@ -133,8 +163,9 @@ node --test test/*.test.js
 
 (`npm test` runs the same.) The tests cover everything that is not drawing: the contract
 checks, study validation, the replay (seeking to a day equals stepping to it), the stage
-arithmetic, the DOM helper's refusals, the follow panel's logic and DOM, and the classic view's
-layout, lit buildings, hit test and mount contract, using a tiny stand-in document and a
+arithmetic, the DOM helper's refusals, the follow panel's logic and DOM, the classic view's
+layout, lit buildings, hit test and mount contract, the under-the-city view's layout, rows by day,
+scene, paths, hit test, cards and mount contract, using a tiny stand-in document and a
 recording canvas instead of a browser. The datasim tests run the adapter, the replay and the follow
 panel on the vendored study (read from disk) and check the vendored files against their sha256
 values. The demo's data choice runs on the stand-in document with a stub fetch. Source checks hold
