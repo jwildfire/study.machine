@@ -335,14 +335,22 @@ the study object and `createReplay(study)`.
   color for completed, withdrew and died (the died candle is not lit), and on study at the close.
   To the left, a snow drift for screen failures. Along the bottom, one present per raw table (23
   for datasim). The snow, the sky and the needles are hashes of fixed numbers, so the picture is
-  the same every time; the snow drifts with the frame clock.
+  the same every time. The falling snow, the twinkles and the candle flames run on a clock of
+  their own: the day times a seventh of a second, plus the time since the host stepped onto the
+  day, up to that seventh. So a day at rest always draws the same picture, and the snow falls
+  smoothly while the host plays at 7 days a second. On the study's last day the star shines and the
+  lit candles glow.
 - Participants are lights in their status colors. A light enters at the star on the day the
   participant is screened, waits on the screening tier, steps to the enrollment tier on the
   enrollment day, and steps down one tier at each visit after that. A screen failure drifts off
   as a snowflake into the drift; everyone else comes down to their candle on the day their
   outcome is final (`outcome` and `endDay` on the participant record), and those still on study
-  on the last day come down then. Each light has a slot on its tier, picked by a hash of its id;
-  the tiers have 24 to 122 slots, more than datasim's busiest day needs on each. The foot holds 93 completed, 36
+  on the last day come down then. Each light keeps one slot for its whole stay on a tier: the
+  free slot nearest the point it wishes for (a row picked by a hash of its id and the tier, at the
+  same share of the tier's width on every tier, so a followed path runs down the tree), with lit
+  neighbors counted as further away, so lights spread out. The tiers have 24 to 122 slots, more
+  than datasim's busiest day needs on each. Flakes in the drift sit a pixel off their slots, by a
+  hash of their id. The foot holds 93 completed, 36
   withdrew, 15 died and 30 on study candles and 41 flakes; past that, extra ones share the last
   place: the counts stay right, but only the first of them can be clicked.
 - Where events go, by type (datasim's type, else the palette's lane name): the star for `study`
@@ -360,27 +368,31 @@ the study object and `createReplay(study)`.
   10 medications, 200 labs, 500 data entries, 50 queries; the fixture: 1 each). An ornament
   appears on the day of its first event and twinkles on the day of each of its events. The cards
   say what one ornament stands for.
-- The presents: labeled by the table name without `Raw_`, shortened past 12 characters (the full
-  name is in the card and the accessible label), on one or two rows. Every row falls from the
+- The presents: boxes of three heights (by a hash of the table name) with a ribbon down and round
+  them and a bow, labeled by the table name without `Raw_`, shortened past 6 characters (the full
+  name is in the card and the accessible label), on one row when they fit, else two. Every row falls from the
   tier that wrote it (from the participant's light when it rests there, from the star for the
   study's and sites' rows) into its table's present on the day it enters the study (the table's
-  `dayColumn` date, else its event's day). Presents fill by the log of their rows against the
-  largest table, and their labels count the rows that have landed.
+  `dayColumn` date, else its event's day). Each present fills by its rows so far against its own
+  rows over the whole study, so all of them keep filling and are full on the last day; their
+  labels count the rows that have landed.
 - `setDay` places everything at rest for that day, in any order. When the host steps forward by
-  one to three days, each day's lights and rows move in turn, unless motion is reduced. At most
-  140 rows fall at once (plus 40 of the followed participant's), shared fairly across tiers and
-  tables; the rest go straight into their presents. Lights and rows speed up when the host steps
-  quickly. While motion is on, frames run all the time the view is mounted, so the snow falls and
-  the lights twinkle; under reduced motion the picture is still.
+  one to three days, each day's lights and rows move in turn, unless motion is reduced. `setDay`
+  to the day already shown changes nothing. At most 60 rows fall at once (plus 40 of the followed
+  participant's), shared fairly across tiers and tables; the rest go straight into their presents.
+  Lights and rows speed up when the host steps quickly. The animation frames stop when nothing
+  moves; under reduced motion the picture is still and no frame is asked for.
 - `follow` dims the tree and everyone else, draws the participant's path so far from the star
-  down each tier they reached in gold, rings their light and the ornaments that hold their
-  events, and frames their falling rows.
+  down each tier they reached in gold, rings their light and the ornaments that hold one of their
+  events by the day, keeps only their own events' twinkles, and frames their falling rows.
 - Clicking a light (or flake, or candle) sends `participant`, a present `table`. Tiers,
   ornaments, the star, the drift and the groups at the foot show a card only. Hover cards and
   pinned cards sit inside the stage; Escape closes a pinned card. The labels over the canvas are
   buttons, so the keyboard reaches the tiers, presents, groups and legend.
-- A present's card shows the table's real columns, the latest row it holds by the day, its count,
-  where its rows fall from, and how many belong to the followed participant.
+- A present's card shows the table's real columns, the latest row it holds by the day (marked
+  "still falling" while that day's rows are on their way), its count, where its rows fall from,
+  and how many belong to the followed participant. A candle can be clicked anywhere on its body
+  or flame.
 - Colors that carry meaning come from `core/palette.js`; the night, the tree, the skirt and the
   wrapping have their own colors.
 
