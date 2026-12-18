@@ -1,0 +1,229 @@
+/* The factory view. The host page links this file next to core/stage.css.
+   Positions are in stage pixels (960 x 600): the stage scales the whole box,
+   so nothing here listens for the window's size. Every rule is scoped to the
+   view's own sm-factory- classes. */
+
+.sm-factory-layer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 960px;
+  height: 600px;
+  pointer-events: none;
+  font: 600 16px/1 ui-monospace, "IBM Plex Mono", Menlo, Consolas, monospace;
+}
+
+.sm-factory-plates {
+  position: absolute;
+  inset: 0;
+}
+
+/* a label you can hover, focus or click: a small enamel plate, centered on its point unless anchored */
+.sm-factory-plate {
+  position: absolute;
+  transform: translateX(-50%);
+  pointer-events: auto;
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 1px 3px;
+  white-space: nowrap;
+  font: 600 9px/1.05 ui-monospace, "IBM Plex Mono", Menlo, Consolas, monospace;
+  color: #15171a;
+  background: #e9e5d6;
+  border: 1px solid #1b1d21;
+  border-radius: 0;
+  box-shadow: 1px 1px 0 rgba(0, 0, 0, 0.6);
+  cursor: pointer;
+}
+
+.sm-factory-plate-l {
+  transform: none;
+}
+
+.sm-factory-plate-r {
+  transform: translateX(-100%);
+}
+
+.sm-factory-plate:hover,
+.sm-factory-plate:focus-visible {
+  background: #fff7c2;
+  outline: 2px solid #ffe36b;
+  outline-offset: 0;
+}
+
+.sm-factory-plate-count:empty {
+  display: none;
+}
+
+/* the seats show their count beside the name, dimmed */
+.sm-factory-plate-area {
+  color: #4a4f57;
+  background: rgba(233, 229, 214, 0.85);
+}
+
+.sm-factory-plate-area .sm-factory-plate-count {
+  color: #1f3a6e;
+}
+
+/* a tank's plate hangs under it: its name over its count, on dark glass */
+.sm-factory-plate-tank {
+  flex-direction: column;
+  gap: 1px;
+  padding: 1px 2px;
+  color: #cfe3f7;
+  background: #0d1520;
+  border-color: #5d7896;
+}
+
+.sm-factory-plate-tank .sm-factory-plate-count {
+  color: #8dff7a;
+}
+
+.sm-factory-plate-tank:hover,
+.sm-factory-plate-tank:focus-visible {
+  color: #15171a;
+}
+
+.sm-factory-plate-tank:hover .sm-factory-plate-count,
+.sm-factory-plate-tank:focus-visible .sm-factory-plate-count {
+  color: #1f3a6e;
+}
+
+/* a bin's plate stands upright at its top: the count, then the name */
+.sm-factory-plate-bin {
+  writing-mode: vertical-rl;
+  gap: 3px;
+  padding: 3px 0;
+  color: #e9e5d6;
+  background: rgba(16, 19, 23, 0.7);
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.sm-factory-plate-bin .sm-factory-plate-count {
+  color: #ffe36b;
+}
+
+/* a gate's number, in the gap beside it */
+.sm-factory-plate-gate {
+  padding: 0 1px;
+  font-size: 8px;
+  color: #e9e5d6;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  text-shadow: 1px 1px 0 #000000;
+}
+
+/* the database's caption, on the mezzanine */
+.sm-factory-caption {
+  position: absolute;
+  white-space: nowrap;
+  padding: 1px 4px;
+  font: 700 9px/1.1 ui-monospace, "IBM Plex Mono", Menlo, Consolas, monospace;
+  letter-spacing: 0.08em;
+  color: #ffffff;
+  background: #1f3a6e;
+  border: 1px solid #0b1630;
+}
+
+/* a rubber stamp over the basement, for a study with snapshots */
+.sm-factory-stamp {
+  position: absolute;
+  right: 16px;
+  top: 412px;
+  padding: 2px 8px;
+  font: 700 12px/1.2 ui-monospace, "IBM Plex Mono", Menlo, Consolas, monospace;
+  letter-spacing: 0.06em;
+  color: #ff4b3e;
+  background: rgba(16, 19, 23, 0.75);
+  border: 3px solid #ff4b3e;
+  transform: rotate(-8deg);
+  opacity: 0.75;
+}
+
+.sm-factory-stamp-fresh {
+  opacity: 1;
+}
+
+.sm-factory-stamp[hidden],
+.sm-factory-card[hidden] {
+  display: none;
+}
+
+/* the hover and click card */
+.sm-factory-card {
+  position: absolute;
+  z-index: 2;
+  max-width: 340px;
+  padding: 6px 9px;
+  font: 400 12px/1.35 ui-monospace, "IBM Plex Mono", Menlo, Consolas, monospace;
+  color: #15171a;
+  background: #ffffff;
+  border: 2px solid;
+  border-color: #ffffff #2a2d33 #2a2d33 #ffffff;
+  box-shadow: 3px 4px 0 rgba(0, 0, 0, 0.4);
+  pointer-events: none;
+  overflow-wrap: anywhere;
+}
+
+.sm-factory-card:focus {
+  outline: none;
+}
+
+.sm-factory-card-pinned {
+  border-color: #ffe36b;
+}
+
+.sm-factory-card-title {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin-bottom: 3px;
+  font-weight: 700;
+  color: #1f3a6e;
+}
+
+.sm-factory-card-tag {
+  font-weight: 400;
+  color: #555555;
+}
+
+.sm-factory-card-line {
+  margin: 2px 0;
+}
+
+.sm-factory-card-key,
+.sm-factory-card-caption {
+  color: #555555;
+}
+
+.sm-factory-card-caption {
+  margin-top: 5px;
+}
+
+.sm-factory-card-row {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0 8px;
+  margin: 2px 0 0;
+  font-size: 11px;
+}
+
+.sm-factory-card-row dt {
+  color: #555555;
+}
+
+.sm-factory-card-row dd {
+  margin: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sm-factory-layer * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
