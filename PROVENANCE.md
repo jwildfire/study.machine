@@ -121,6 +121,15 @@ study, its invented row values and lists of terms, its workflow notes and its pa
 not carried over; the view reads only the study object and the replay, and its card texts were
 rewritten in general terms.
 
+## The factory view (`views/factory/`)
+
+`views/factory/` is original to this repository. It is ported from an earlier, unpublished
+design sketch made by the same project, and contains no third-party code. The sketch's made-up
+study generator, its own replay and clock, its invented row values, its workflow notes and its
+page chrome were not carried over; the view reads only the study object and the replay, and its
+station texts were rewritten in general terms. A few small pure helpers were copied from
+`views/subway/`, as comments there and here say.
+
 ## The vendored datasim study (`vendor/datasim/0.1.0/`)
 
 `vendor/datasim/0.1.0/prebuilt.json` and `vendor/datasim/0.1.0/LICENSE.md` are copied unchanged

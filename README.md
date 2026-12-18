@@ -26,6 +26,7 @@ up by hand (the test fixture). None of it comes from a real study, site or perso
 | `views/under-city/` | The "under the city" view: a pixel-art cross-section with the sites above ground and the stations, pipes and table tanks below. |
 | `views/subway/` | The subway map view: a pixel-art transit map, with participants riding the lines and every row dropping as a ticket onto its table's platform. |
 | `views/flow/` | The flow chart view: a quiet SVG chart of where participants rest, the events so far and the rows in each raw table. |
+| `views/factory/` | The factory view: a pixel-art factory seen side-on, like a marble run, with participants walking the protocol and every row dropping as a cartridge into its table's tank. |
 | `views/index.js` | The list of views a host offers. |
 | `adapter/datasim.js` | Turns datasim's prebuilt study (`datasim-prebuilt/1`) into a study object. Pure: no DOM, no network. |
 | `vendor/datasim/0.1.0/` | datasim 0.1.0's prebuilt study and license, copied unchanged (see `SOURCE.md` there). |
@@ -34,7 +35,7 @@ up by hand (the test fixture). None of it comes from a real study, site or perso
 | `test/` | Tests, and a tiny hand-written study used by them (`test/fixtures/tiny-study.js`). |
 | `.github/workflows/` | CI (`check.yaml`, job `views-check`: the tests on Node 22) and the Pages deploy (`pages.yaml`). |
 | `hosts.md` | Every outside host the repository or its CI touches, and why. |
-| `PROVENANCE.md` | Where the classic city, the under-the-city view, the subway map, the flow chart, the vendored datasim study and the table names come from. |
+| `PROVENANCE.md` | Where the classic city, the under-the-city view, the subway map, the flow chart, the factory, the vendored datasim study and the table names come from. |
 
 ## The view contract, in short
 
@@ -246,6 +247,82 @@ reads only the study object and `createReplay(study)`.
   names the data gives those visits.
 - Colors that carry meaning come from `core/palette.js`; the chart's greys are its own.
 
+## The factory view
+
+`views/factory/` is a pixel view (480 x 300, shown at 2x), laid out for that size. It is
+nicknamed "the Rube Goldberg machine". It reads only the study object and `createReplay(study)`.
+
+- The hall: a hopper whose grains stand for people not yet screened (up to sixty grains; its card
+  gives the exact count), one gate per site down the left wall (lamp red until the site opens,
+  green while it is open; past 45 sites the gates stand in narrower columns side by side, and past
+  315 sites sites share gates), then along the floor the
+  front desk, the screening booth, the benches, the turnstile, the bleachers, the visit wheel
+  with the lab bench over it, the first-aid hut with its pill dispenser, the deviations podium,
+  the pill bottle and the arch, and five bins: screen-failed, completed, withdrew, died, and on
+  study at the close. Screen failures ride a lift and an overhead rail to their bin. The
+  mezzanine holds the data-entry desk and the query stamp; the basement holds the manifold and
+  one tank per raw table (23 for datasim).
+- Participants are small people in their status colors. They come out of their site's gate on
+  the day they are screened, walk to the docks of that day's events, ride the wheel once for
+  each visit, and rest on the benches while screening, in the bleachers while on study, and,
+  from the day their outcome is final, in its bin. Where they rest comes from the participant
+  record (`outcome`, `endDay`) and their status only, and each keeps one seat for a whole stay.
+  The benches seat 21 and the bleachers 90. A bin fills four across below its upright plate and
+  two across beside it, so nobody rests under the plate: with the shared palette's names a bin
+  holds 72 to 100, and never fewer than 60 (datasim's busiest are 18, 63 and 56). Past that, extra people share the last seat: the
+  counts stay right, but only the first of them can be clicked. When the study is over, the bins
+  are the disposition chart.
+- Stations, by event type (datasim's type, else the palette's lane name): the hopper for `study`;
+  the gates for `site`; the front desk for `participant`; the booth for `screening`, `ie`,
+  `baseline` and visits before the enrollment day; the turnstile for `enrollment` and
+  `randomization`; the wheel for later visits; the lab bench for `lab_panel`, `lab` and `pk`
+  (sharing the wheel's chute); the hut for `adverse_event` and `ae`; the dispenser for `conmed`
+  and `anticancer`; the podium for `deviation` and `pd`; the data-entry desk for `data_entry`,
+  `entry`, `data_change` and `datachg`; the stamp for `data_query` and `query`; the bottle for
+  `treatment_end`; the arch for `study_end`; the halo over the arch for `death`. Any other type
+  counts at its parent event's station (datasim's `consent` withdrawals at the arch). Only the
+  desk, booth, turnstile, wheel, hut, podium, bottle, arch and halo move a person; labs,
+  medications and data events do not.
+- The database: one tank per raw table, labeled under it by the table name without `Raw_`
+  (shortened past 12 characters; the full name is in the card and the accessible label), with
+  its count under the name. Plates stand in one row when they all fit, else on two rows, the
+  lower row hanging from its tank by a thin leader; with many tables the names are cut shorter
+  and a plate near the edge moves aside to stay on the stage. Plates stay apart up to about 50
+  tables; past that they may overlap. Every row drops as a cartridge from the
+  station that wrote it, down a chute, along the manifold and into its tank on the day it enters
+  the study (the table's `dayColumn` date, else its event's day); a site's rows start beside its
+  gate. Tanks fill by the log of their rows against the largest table.
+- `setDay` places everything at rest for that day, in any order. When the host steps forward by
+  one to three days, each day's walks and cartridges animate in turn, unless motion is reduced.
+  At most 700 cartridges travel at once (plus 40 of the followed participant's), shared fairly
+  across stations and tables, and past 300 on their way they all travel twice as fast; the rest
+  go straight into their tanks (on datasim's study every row travels at up to 7 days a second),
+  and tank plates and cards count the rows that have landed. Bin and seat plates and cards count
+  the people who have arrived. At most 300 people start a walk while others still walk; the
+  followed participant and anyone on their way to a bin always walk, and the others go straight
+  to where they rest. Setting the same day again changes nothing and lets what moves run on.
+  The wheel carries riders at its own pace, and the last step into a bin is a quick drop. A station's
+  effect plays when a person reaches it (stations that only write rows play on the day's step):
+  the booth's lamp, the turnstile, the flask, the hut's siren for an adverse event a row marks
+  serious, the podium's flag, the halo, the typing desk, the stamp. Walks and cartridges speed up
+  when the host steps quickly. The wheel comes to rest on a quarter turn, and the animation
+  frames stop when nothing moves.
+- `follow` fades everyone else, rings the participant in yellow (blinking while things move),
+  draws the way they have walked so far today as a yellow trail fading behind them (their whole
+  latest walk once they are at rest), from their real events, and outlines their cartridges.
+  The wheel's boarding step and the hopper's outlet flash white, so the many flashes there do not
+  compete with the follow's yellow.
+- Clicking a person sends `participant` and a tank `table`. Gates, stations, seats and bins show a
+  card only. Hover cards and pinned cards sit inside the stage; Escape closes a pinned card. The
+  plates over the canvas are buttons, so the keyboard reaches the same cards and selects (gates
+  are numbered and reached by plate when there is room, by pointer otherwise).
+- A tank's card shows the table's real columns, the latest row it holds by the day, its count,
+  and how many of its rows belong to the followed participant. A bin's card shows its count.
+- A snapshot stamp and the camera over the basement show only when the study has snapshot days;
+  the camera flashes on each, and yellow dashes mark each tank's level at the latest one.
+- Colors that carry meaning come from `core/palette.js`; the bricks, floors, pipes, glass and
+  station art keep the factory's own colors.
+
 ## Running the demo
 
 The demo page lives in `demo/`. Its data picker offers datasim 0.1.0's study (seed 1, 100
@@ -253,9 +330,9 @@ participants, the default) and the made-up test fixture (8 participants). The da
 fetched from the site's own copy in `vendor/`, run through the adapter and replayed; if it cannot
 be loaded, or a view cannot show it, the page says which and plays the fixture. A note on the
 page says the data is simulated and what was trimmed. The study plays in the view picked (the
-classic city, under the city, the subway map or the flow chart), with a clock (play, pause, 1, 7 or 30 days a
+classic city, under the city, the subway map, the flow chart or the factory), with a clock (play, pause, 1, 7 or 30 days a
 second, a day slider and jump to a day) and the follow panel. Clicking a site follows its first
-participant, and clicking a person under the city, a dot on the subway map or a circle in the
+participant, and clicking a person under the city or in the factory, a dot on the subway map or a circle in the
 flow chart follows them; picking a participant or an event in the panel outlines their site in
 the classic city and marks them in the other views.
 
@@ -281,8 +358,8 @@ node --test test/*.test.js
 (`npm test` runs the same.) The tests cover everything that is not drawing: the contract
 checks, study validation, the replay (seeking to a day equals stepping to it), the stage
 arithmetic, the DOM helper's refusals, the follow panel's logic and DOM, the classic view's
-layout, lit buildings, hit test and mount contract, the under-the-city and subway map views'
-layout, rows by day, scene, paths, hit test, cards and mount contract, the flow chart's layout,
+layout, lit buildings, hit test and mount contract, the under-the-city, subway map and factory
+views' layout, rows by day, scene, paths, hit test, cards and mount contract, the flow chart's layout,
 node mapping, visit columns, rows by day, scene, routes, cards and mount contract, using a tiny stand-in document and a
 recording canvas instead of a browser. The datasim tests run the adapter, the replay and the follow
 panel on the vendored study (read from disk) and check the vendored files against their sha256
