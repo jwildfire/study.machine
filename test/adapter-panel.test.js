@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { fromDatasimPrebuilt } from '../adapter/datasim.js';
+import { fromDatasimPrebuilt, eventPath } from '../adapter/datasim.js';
 import { createReplay, statusOf } from '../core/replay.js';
 import { eventsForParticipant, participantById } from '../core/study.js';
 import { statusName } from '../core/palette.js';
@@ -15,6 +15,8 @@ import { createFakeDocument } from './helpers/fake-dom.js';
 const prebuilt = JSON.parse(readFileSync(fileURLToPath(new URL('../vendor/datasim/0.1.0/prebuilt.json', import.meta.url)), 'utf8'));
 const study = fromDatasimPrebuilt(prebuilt);
 const replay = createReplay(study);
+/** Raw_SUBJ's subject id and site by the participant's event path, from the source records. */
+const SUBJ = new Map(prebuilt.tables.find((t) => t.id === 'Raw_SUBJ').records.map((r) => [r.event_id, r]));
 
 /** One participant of each outcome, the first in study order. */
 const FOLLOWED = ['completed', 'screen-failed', 'withdrew', 'died', 'ongoing'].map((o) => study.participants.find((p) => p.outcome === o));
@@ -81,8 +83,10 @@ test('event detail shows the rows each event wrote, with datasim columns', () =>
     for (const e of eventsForParticipant(study, p.id)) {
       const d = eventDetail(study, e.id);
       assert.equal(d.id, e.id);
-      assert.equal(d.participant, p.id);
-      assert.equal(d.site, p.site);
+      // who and where, from the source: the Raw_SUBJ row the event's path names
+      const subj = SUBJ.get(eventPath(e.id).participant);
+      assert.equal(d.participant, subj.subjid, e.id);
+      assert.equal(d.site, subj.invid, e.id);
       const got = Object.fromEntries(d.tables.map((t) => [t.table, t.rows.length]));
       assert.deepEqual(got, sourceRowsFor(e.id), e.id);
       for (const t of d.tables) {
@@ -94,7 +98,7 @@ test('event detail shows the rows each event wrote, with datasim columns', () =>
   }
 });
 
-test('the tally fills up over the year and ends full', () => {
+test('the tally counts every kept row by the end; trimmed tables hold fewer rows than datasim wrote', () => {
   let prev = null;
   for (const d of [0, 60, 120, 180, 240, 300, 365]) {
     const rows = tallyRows(replay.at(d));
@@ -105,7 +109,13 @@ test('the tally fills up over the year and ends full', () => {
     }
     prev = new Map(rows.map((r) => [r.table, r.soFar]));
   }
-  for (const r of tallyRows(replay.at(365))) assert.equal(r.soFar, r.total, r.table);
+  for (const r of tallyRows(replay.at(365))) {
+    assert.equal(r.soFar, r.total, r.table);
+    // the tally's total is the kept rows; a trimmed table's total is short of datasim's own count
+    const info = study.meta.sourceInfo.tables[r.table];
+    assert.equal(r.total, info.rows, r.table);
+    if (info.trimmed) assert.ok(r.total < info.rowsTotal, r.table);
+  }
 });
 
 test('the follow panel mounts on the datasim study and follows each participant', () => {
