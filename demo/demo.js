@@ -55,10 +55,6 @@ function datasimNote(study) {
   if (info.droppedRowsTotal > 0 || info.droppedEventsTotal > 0) {
     sentences.push(`Left out because they did not fit: ${info.droppedRowsTotal} rows and ${info.droppedEventsTotal} events.`);
   }
-  sentences.push(
-    "Table colors and the city's Data cleaning building do not map datasim's table and event names yet: " +
-      'most tables show in grey and that building stays dark.',
-  );
   return sentences.join(' ');
 }
 

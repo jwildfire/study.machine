@@ -97,9 +97,7 @@ study.meta.sourceInfo;                         // what was trimmed, dropped or r
 - The adapter never throws on missing or stray rows and events: it drops or relinks them, and
   counts each case in `meta.sourceInfo`. It throws a `TypeError` only when the input is not a
   datasim prebuilt study with usable start and as-of dates.
-- Table colors and the classic city's Data cleaning building do not map datasim's names yet
-  (`Raw_` table names; event types such as `entry`, `query` and `datachg`): most tables show in
-  the fallback grey and that building stays dark. The demo's data note says so.
+- The palette and the classic city also accept datasim's `Raw_` table names and event types (`entry`, `query`, `datachg`, `ae`, ...).
 
 The comments in `adapter/datasim.js` give every rule.
 

@@ -137,7 +137,7 @@ test('a load that works after a failure shows the datasim study and its note', a
   assert.match(note, /Raw_LB keeps 3000 of 16354 rows, from 19 participants, entered through 2024-10-14/);
   assert.match(note, /Raw_DATACHG keeps 3000 of 11576 rows, from 26 participants, entered through 2024-12-29/);
   assert.match(note, /earliest participants only/);
-  assert.match(note, /Data cleaning building do not map datasim's table and event names yet/);
+  assert.doesNotMatch(note, /do not map datasim/);
 });
 
 test('a view that cannot show the datasim study is reported as that, not as a failed load', async () => {

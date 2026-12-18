@@ -117,5 +117,6 @@ The study object keeps the raw table names of the data it is given; nothing here
   (`Raw_AE`, `Raw_SUBJ`, `Raw_ENROLL`, ...), and the adapter keeps those names. The palette in
   `core/palette.js` lists the same 23 tables by their short names (`SUBJ`, `ENROLL`, ...; `Raw_AE`
   as it is).
+- The palette and the classic city also accept datasim's `Raw_` names and event types: a `Raw_` table with no entry of its own uses the entry without the prefix, and datasim's event types `ae`, `entry`, `query`, `datachg`, `pd` and `lab` use the lane of `adverse_event`, `data_entry`, `data_query`, `data_change`, `deviation` and `lab_panel`.
 - The palette also lists two planned tables, `BURDEN` and `SDRWORKLOAD`, that datasim v0.1.0
   does not write.
