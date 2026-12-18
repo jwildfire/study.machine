@@ -10,6 +10,7 @@ import { tinyStudy } from './fixtures/tiny-study.js';
 import { createReplay } from '../core/replay.js';
 import { buildWorld, sceneAt } from '../views/under-city/world.js';
 import * as subwayWorld from '../views/subway/world.js';
+import { VIEWS } from '../views/index.js';
 
 const prebuilt = JSON.parse(readFileSync(fileURLToPath(new URL('../vendor/datasim/0.1.0/prebuilt.json', import.meta.url)), 'utf8'));
 const DEMO_URL = new URL('../demo/demo.js', import.meta.url).href;
@@ -209,5 +210,34 @@ test('the subway map mounts from the picker on the datasim study and on the fixt
   const lb = world.platformByTable.get('LB');
   canvas.dispatch('click', { clientX: lb.cx * 2, clientY: (subwayWorld.MAP.platformTop + 20) * 2 });
   assert.equal(page.host.byClass('demo-selection')[0].textContent, 'table: LB.');
+  assert.deepEqual(page.doc.forbidden, []);
+});
+
+test('the flow chart mounts from the picker as the fourth view, on the datasim study and on the fixture', async () => {
+  const page = await startDemo({ answers: ['ok'] });
+  await page.answer();
+  assert.equal(page.picker(), 'datasim');
+  assert.equal(VIEWS[3].view.meta.id, 'flow');
+  page.pickView(3);
+  assert.equal(page.host.byClass('demo-problems')[0].textContent, '');
+  assert.equal(page.host.byClass('sm-stage-vector').length, 1, 'a vector stage');
+  assert.equal(page.host.byClass('sm-flow-svg').length, 1, 'one chart');
+  assert.equal(page.host.byClass('sm-flow-table').length, 23, 'a bar per datasim table');
+  page.jump(200);
+  page.pick('fixture');
+  assert.equal(page.picker(), 'fixture');
+  assert.equal(page.host.byClass('sm-flow-svg').length, 1, 'still the flow chart');
+  assert.equal(page.host.byClass('sm-flow-table').length, 6, 'a bar per fixture table');
+  assert.match(page.readout(), /^Day 0 of 120 /);
+  // a click on a circle follows them in the panel; a click on a bar names its table
+  page.jump(60);
+  const chart = page.host.byClass('sm-flow-svg')[0];
+  const circle = page.host.byClass('sm-flow-person')[tinyStudy().participants.findIndex((p) => p.id === 'P005')];
+  chart.dispatch('click', { target: circle });
+  assert.equal(page.host.byClass('demo-selection')[0].textContent, 'Following P005 at site S03.');
+  const bar = page.host.byClass('sm-flow-table').find((g) => g.getAttribute('aria-label').startsWith('Table LB:'));
+  chart.dispatch('click', { target: bar });
+  assert.equal(page.host.byClass('demo-selection')[0].textContent, 'table: LB.');
+  assert.ok(page.host.byClass('sm-flow-me').length === 1, 'the followed circle is marked');
   assert.deepEqual(page.doc.forbidden, []);
 });
