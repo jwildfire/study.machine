@@ -25,6 +25,7 @@ up by hand (the test fixture). None of it comes from a real study, site or perso
 | `views/classic/` | The classic city view: Sim Study's isometric city, ported to the contract (see `PROVENANCE.md`). |
 | `views/under-city/` | The "under the city" view: a pixel-art cross-section with the sites above ground and the stations, pipes and table tanks below. |
 | `views/subway/` | The subway map view: a pixel-art transit map, with participants riding the lines and every row dropping as a ticket onto its table's platform. |
+| `views/flow/` | The flow chart view: a quiet SVG chart of where participants rest, the events so far and the rows in each raw table. |
 | `views/index.js` | The list of views a host offers. |
 | `adapter/datasim.js` | Turns datasim's prebuilt study (`datasim-prebuilt/1`) into a study object. Pure: no DOM, no network. |
 | `vendor/datasim/0.1.0/` | datasim 0.1.0's prebuilt study and license, copied unchanged (see `SOURCE.md` there). |
@@ -33,7 +34,7 @@ up by hand (the test fixture). None of it comes from a real study, site or perso
 | `test/` | Tests, and a tiny hand-written study used by them (`test/fixtures/tiny-study.js`). |
 | `.github/workflows/` | CI (`check.yaml`, job `views-check`: the tests on Node 22) and the Pages deploy (`pages.yaml`). |
 | `hosts.md` | Every outside host the repository or its CI touches, and why. |
-| `PROVENANCE.md` | Where the classic city, the under-the-city view, the subway map, the vendored datasim study and the table names come from. |
+| `PROVENANCE.md` | Where the classic city, the under-the-city view, the subway map, the flow chart, the vendored datasim study and the table names come from. |
 
 ## The view contract, in short
 
@@ -190,6 +191,52 @@ the study object and `createReplay(study)`.
 - Colors that carry meaning come from `core/palette.js`; the paper, depot, yards and lamps have
   their own colors.
 
+## The flow chart view
+
+`views/flow/` is a vector view: one SVG chart, `viewBox` 0 0 960 600, inside the stage. It
+reads only the study object and `createReplay(study)`.
+
+- Participants, where they rest now: circles in their status colors, in small grids along a
+  spine: not yet screened, screening, enrollment, then one column per visit after enrollment.
+  Visit columns count each participant's own visits on or after their enrollment day, in order
+  (earlier visits are screening visits): a participant with three such visits rests in "Visit 3".
+  There are as many columns as the most visits anyone has (7 for datasim), at most 8; past that
+  the last column is "Visit 8+". A participant with no visit since enrollment rests in enrollment.
+  From the day their outcome is final (`endDay`), they rest in the disposition block of their
+  outcome: screen failure, completed, withdrew, died; on the last day, everyone still on study
+  rests in "On study at the close". Grids are sized for the most participants a place ever holds.
+- Events so far: ten nodes with the number of their events by the day. Study set-up counts
+  `study` and `site`; labs `lab_panel` and `pk`; adverse events `adverse_event` and `ae`;
+  deviations `deviation` and `pd`; data entry, data changes and queries `entry`, `datachg` and
+  `query` (and their lane names); then `treatment_end`, `study_end` and `death`.
+- Rows in each raw table: one bar per table (23 for datasim), labeled by its name without `Raw_`,
+  shortened past 11 characters, on two rows when one does not fit. Bars rise linearly against the
+  largest table, and stand in the order of the place or node that writes most of their rows.
+  Thin links join each writer to its tables. Where rows start from, by event type: screening for
+  `participant`, `screening`, `ie`, `baseline` and visits before the enrollment day; enrollment
+  for `enrollment` and `randomization`; the visit columns for later visits; labs also for `lab`
+  results; adverse events also for `conmed` and `anticancer`. Any other type writes from its
+  parent's place (datasim's `consent` withdrawals from study end).
+- When the study has snapshot days, a dashed tick on each bar marks its rows at the latest
+  snapshot so far.
+- A strip along the bottom draws the rows in the database and the participants enrolled over the
+  study, each scaled to its own total, with a line at the day. It does not move the clock.
+- `setDay` places everything at rest for that day, in any order. When the host steps forward by
+  one to three days, circles ease to their new places, each new row flies as a mark from its
+  writer to its bar on the day it enters the study, and nodes with events glow, unless motion is
+  reduced. At most 160 marks fly at once (plus 40 of the followed participant's), shared fairly
+  across writers and tables; bar counts and cards count the rows that have landed. The frames stop
+  when nothing moves.
+- `follow` fades everyone else, draws the participant's path through the places they have
+  reached, dashed lines to the nodes of their real events, and their share of each bar.
+- Clicking a circle sends `participant` and a bar `table`. Places, the visit columns, disposition
+  blocks and nodes show a card only. Nodes, bars, places and blocks are in the tab order (Enter or
+  Space presses them); hover and focus show cards; Escape closes a pinned card.
+- A bar's card shows the table's real columns, the latest row it holds by the day, its count, and
+  how many of its rows belong to the followed participant. A visit column's card lists the visit
+  names the data gives those visits.
+- Colors that carry meaning come from `core/palette.js`; the chart's greys are its own.
+
 ## Running the demo
 
 The demo page lives in `demo/`. Its data picker offers datasim 0.1.0's study (seed 1, 100
@@ -197,11 +244,11 @@ participants, the default) and the made-up test fixture (8 participants). The da
 fetched from the site's own copy in `vendor/`, run through the adapter and replayed; if it cannot
 be loaded, or a view cannot show it, the page says which and plays the fixture. A note on the
 page says the data is simulated and what was trimmed. The study plays in the view picked (the
-classic city, under the city or the subway map), with a clock (play, pause, 1, 7 or 30 days a
+classic city, under the city, the subway map or the flow chart), with a clock (play, pause, 1, 7 or 30 days a
 second, a day slider and jump to a day) and the follow panel. Clicking a site follows its first
-participant, and clicking a person under the city or a dot on the subway map follows them;
-picking a participant or an event in the panel outlines their site in the classic city and marks
-them under the city and on the subway map.
+participant, and clicking a person under the city, a dot on the subway map or a circle in the
+flow chart follows them; picking a participant or an event in the panel outlines their site in
+the classic city and marks them in the other views.
 
 It needs no build: serve the repository root with any static file server and open `/demo/` in
 a browser. For example:
@@ -226,7 +273,8 @@ node --test test/*.test.js
 checks, study validation, the replay (seeking to a day equals stepping to it), the stage
 arithmetic, the DOM helper's refusals, the follow panel's logic and DOM, the classic view's
 layout, lit buildings, hit test and mount contract, the under-the-city and subway map views'
-layout, rows by day, scene, paths, hit test, cards and mount contract, using a tiny stand-in document and a
+layout, rows by day, scene, paths, hit test, cards and mount contract, the flow chart's layout,
+node mapping, visit columns, rows by day, scene, routes, cards and mount contract, using a tiny stand-in document and a
 recording canvas instead of a browser. The datasim tests run the adapter, the replay and the follow
 panel on the vendored study (read from disk) and check the vendored files against their sha256
 values. The demo's data choice runs on the stand-in document with a stub fetch. Source checks hold
