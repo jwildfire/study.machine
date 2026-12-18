@@ -409,6 +409,10 @@ participant, and clicking a person under the city or in the factory, a dot on th
 flow chart or a light on the Christmas tree follows them; picking a participant or an event in the panel outlines their site in
 the classic city and marks them in the other views.
 
+The front page shows a preview of each view; each preview opens the demo on that view. You can
+also open `demo/?view=<id>` (for example `demo/?view=factory`) to start the demo on a view. An
+unknown id opens the first view.
+
 It needs no build: serve the repository root with any static file server and open `/demo/` in
 a browser. For example:
 
