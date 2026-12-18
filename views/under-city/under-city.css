@@ -50,7 +50,7 @@
 }
 
 .sm-under-plate-station {
-  font-size: 8px;
+  font-size: 9px;
   padding: 1px 2px;
 }
 
@@ -63,12 +63,16 @@
   border-color: #0d1a33;
 }
 
+.sm-under-plate-site {
+  font-size: 10px;
+}
+
 .sm-under-plate-shut {
   background: #4a4f57;
 }
 
 .sm-under-plate-tank {
-  font-size: 8px;
+  font-size: 9px;
   color: #e8ecf0;
   background: #1d2128;
   border-color: #5a616b;
@@ -78,10 +82,20 @@
   background: #e9f4dc;
 }
 
+/* the database's caption, centered on its point, above the header pipe */
+.sm-under-caption {
+  position: absolute;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font: 600 9px/1 ui-monospace, "IBM Plex Mono", Menlo, Consolas, monospace;
+  color: #c3c7cb;
+}
+
+/* over the park's sky, clear of the data management mast and its label */
 .sm-under-stamp {
   position: absolute;
-  left: 560px;
-  top: 6px;
+  left: 712px;
+  top: 4px;
   padding: 4px 8px;
   font: 700 12px/1 ui-monospace, "IBM Plex Mono", Menlo, Consolas, monospace;
   letter-spacing: 0.04em;
@@ -166,10 +180,6 @@
 
 .sm-under-card-row dd {
   margin: 0;
-}
-
-.sm-stage-pixel .sm-stage-canvas {
-  cursor: default;
 }
 
 @media (prefers-reduced-motion: reduce) {

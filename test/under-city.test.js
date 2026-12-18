@@ -12,7 +12,7 @@ import { createStage } from '../core/stage.js';
 import { tableColor, statusColor, laneColor } from '../core/palette.js';
 import { fromDatasimPrebuilt } from '../adapter/datasim.js';
 import * as under from '../views/under-city/index.js';
-import { MAX_CARTS, cartsToSend, walk } from '../views/under-city/index.js';
+import { MAX_CARTS, MAX_MINE_CARTS, MAX_STEP_DAYS, cartsToSend, fairOrder, paceFactor, walk } from '../views/under-city/index.js';
 import {
   WORLD,
   FINAL_OUTCOMES,
@@ -36,6 +36,8 @@ import {
   departmentFor,
   selectFor,
   latestRow,
+  stationKey as keyOf,
+  countUpTo,
 } from '../views/under-city/world.js';
 import { cardModel, cardNodes } from '../views/under-city/cards.js';
 import { VIEWS } from '../views/index.js';
@@ -560,7 +562,7 @@ test('setDay gives the same picture for a day whatever came before', () => {
   assert.deepEqual(moved, straight);
 });
 
-test('a jump places everyone at rest; only a one-day step forward animates', () => {
+test('a jump places everyone at rest; only a small step forward animates', () => {
   const { handle, pending, settle } = mounted(datasim, { reducedMotion: false });
   handle.setDay(100);
   assert.equal(pending.size, 0, 'a jump: nothing moves');
@@ -752,4 +754,273 @@ test('two mounts on one page are independent', () => {
   assert.equal(a.childNodes.length, 0);
   assert.equal(b.childNodes.length, 1);
   hb.destroy();
+});
+
+// --- mend: review findings -------------------------------------------------------------
+
+test('cartridges share the cap fairly across stations and tables, and the turn moves with the day', () => {
+  const day = rowsEntering(datasimWorld, 139);
+  const order = fairOrder(day, 139);
+  assert.equal(order.length, day.length);
+  assert.deepEqual(new Set(order), new Set(day), 'the same rows, reordered');
+  const sent = cartsToSend(day, 0, null, { turn: 139 }).map((c) => c.entry);
+  assert.equal(sent.length, MAX_CARTS);
+  // every station and every table with rows that day sends some
+  for (const key of new Set(day.map((e) => e.station))) assert.ok(sent.some((e) => e.station === key), `station ${key}`);
+  for (const t of new Set(day.map((e) => e.table))) assert.ok(sent.some((e) => e.table === t), `table ${t}`);
+  // with the pipes nearly full, the few free places do not always go to the same station
+  const firsts = new Set();
+  for (let d = 100; d < 130; d++) {
+    const rows = rowsEntering(datasimWorld, d);
+    const one = cartsToSend(rows, MAX_CARTS - 1, null, { turn: d });
+    if (one.length) firsts.add(one[0].entry.station);
+  }
+  assert.ok(firsts.size >= 4, `${firsts.size} stations got the last place`);
+  assert.deepEqual(fairOrder([], 5), []);
+});
+
+test("the followed participant's cartridges have a cap of their own", () => {
+  let busiest = null;
+  for (let d = 0; d <= datasimWorld.lastDay && !busiest; d++) {
+    const per = new Map();
+    for (const e of rowsEntering(datasimWorld, d)) if (e.participant) per.set(e.participant, (per.get(e.participant) || 0) + 1);
+    for (const [id, n] of per) if (n > MAX_MINE_CARTS) busiest = { id, d, n };
+  }
+  assert.ok(busiest, 'a participant with more rows in a day than the cap');
+  const rows = rowsEntering(datasimWorld, busiest.d);
+  const sent = cartsToSend(rows, 0, busiest.id);
+  assert.equal(sent.filter((c) => c.mine).length, MAX_MINE_CARTS);
+  assert.ok(sent.length <= MAX_CARTS + MAX_MINE_CARTS);
+  assert.equal(cartsToSend(rows, 0, busiest.id, { mine: MAX_MINE_CARTS }).filter((c) => c.mine).length, 0);
+});
+
+test('cartridges and walkers speed up with the pace the host steps at', () => {
+  assert.equal(paceFactor(0), 1);
+  assert.equal(paceFactor(4), 1);
+  assert.equal(paceFactor(16), 2);
+  assert.equal(paceFactor(1000), 3);
+  // stepping a day every 33 ms empties the pipes sooner than stepping once
+  const frames = (fastSteps) => {
+    const m = mounted(datasim, { reducedMotion: false });
+    m.handle.setDay(100);
+    for (let d = 101; d <= 100 + fastSteps; d++) {
+      m.handle.setDay(d);
+      m.advance(33);
+    }
+    m.handle.setDay(100 + fastSteps + 1);
+    const n = m.settle(33);
+    m.handle.destroy();
+    return n;
+  };
+  assert.ok(frames(30) < frames(0), 'a quick pace lands the last day sooner');
+});
+
+test('walkers can stand for a hold on a route point', () => {
+  const a = { x: 0, y: 0, hold: 0, route: [{ x: 2, y: 0, hold: 0.5 }, { x: 4, y: 0 }] };
+  assert.equal(walk(a, 10, 0.1), true);
+  assert.deepEqual([a.x, a.y, a.hold], [2, 0, 0.5], 'stops at the hold point');
+  assert.equal(walk(a, 10, 0.3), true);
+  assert.equal(a.x, 2, 'still standing');
+  walk(a, 10, 0.3);
+  assert.equal(walk(a, 10, 0.1), false);
+  assert.equal(a.x, 4);
+});
+
+test('a person with a visit today walks to their site door and back', () => {
+  const w = datasimWorld;
+  let found = null;
+  for (let d = 2; d <= w.lastDay && !found; d++) {
+    const before = sceneAt(w, datasimReplay.at(d - 1));
+    const now = sceneAt(w, datasimReplay.at(d));
+    const was = new Map(before.people.map((p) => [p.id, p]));
+    for (const e of datasimReplay.at(d).events) {
+      if (e.participant == null || keyOf(e.type) !== 'visit') continue;
+      const p = now.people.find((x) => x.id === e.participant);
+      const q = was.get(e.participant);
+      if (p && q && p.area < 0 && q.area < 0 && p.x === q.x && p.y === q.y) {
+        found = { d, p };
+        break;
+      }
+    }
+  }
+  assert.ok(found, 'a visit by someone already standing at their site');
+  const site = w.siteById.get(found.p.site);
+  const m = mounted(datasim, { reducedMotion: false });
+  m.handle.setDay(found.d - 1);
+  m.handle.setDay(found.d);
+  let seen = false;
+  for (let i = 0; i < 100 && !seen; i++) {
+    m.advance(30);
+    m.move(site.door, WORLD.ground - 3);
+    if (cardShown(m.host) && /^participant /.test(card(m.host).textContent)) seen = true;
+  }
+  assert.ok(seen, 'someone stood at the door');
+  m.settle();
+  m.handle.destroy();
+});
+
+test("lit windows follow the people at the site now, so the street dims as the study ends", () => {
+  let peak = 0;
+  let end = 0;
+  for (let d = 0; d <= datasimWorld.lastDay; d++) {
+    const scene = sceneAt(datasimWorld, datasimReplay.at(d));
+    let sum = 0;
+    scene.sites.forEach((s, i) => {
+      const windows = datasimWorld.sites[i].windows.length;
+      assert.equal(s.lit, s.open ? Math.min(windows, s.here * 2) : 0, `day ${d} site ${s.id}`);
+      sum += s.lit;
+    });
+    peak = Math.max(peak, sum);
+    if (d === datasimWorld.lastDay) end = sum;
+  }
+  assert.ok(end < peak / 2, `${end} lit at the end, ${peak} at the peak`);
+});
+
+test('tank labels count the rows that have landed, and catch up as cartridges land', () => {
+  const m = mounted(datasim, { reducedMotion: false });
+  m.handle.setDay(100);
+  m.handle.setDay(101);
+  const counts = datasimReplay.at(101).counts;
+  const plates = m.host.byClass('sm-under-plate-tank');
+  const shown = () => plates.map((p) => Number(p.byClass('sm-under-plate-count')[0].textContent));
+  const early = shown();
+  datasimWorld.tanks.forEach((t, i) => assert.ok(early[i] <= counts[t.table], t.table));
+  assert.ok(early.some((n, i) => n < counts[datasimWorld.tanks[i].table]), 'some rows still on their way');
+  m.settle();
+  assert.deepEqual(shown(), datasimWorld.tanks.map((t) => counts[t.table]));
+  m.handle.destroy();
+});
+
+test('a small step forward keeps what is in flight; a larger one does not', () => {
+  const m = mounted(datasim, { reducedMotion: false });
+  m.handle.setDay(100);
+  m.handle.setDay(101);
+  m.advance(16);
+  m.handle.setDay(101 + MAX_STEP_DAYS - 1);
+  assert.ok(m.pending.size > 0, 'a two-day step still animates');
+  m.advance(16);
+  m.handle.setDay(101 + MAX_STEP_DAYS - 1 + MAX_STEP_DAYS + 1);
+  assert.equal(m.pending.size, 0, 'a longer jump places everything at rest');
+  m.handle.destroy();
+  // after small steps settle, the picture is the day's
+  const a = mounted(tinyStudy(), { reducedMotion: false });
+  a.handle.setDay(57);
+  a.handle.setDay(60);
+  a.settle();
+  const log = ctxLog(a.host);
+  log.length = 0;
+  a.handle.setDay(60);
+  const stepped = log.slice();
+  a.handle.destroy();
+  const b = mounted(tinyStudy());
+  b.handle.setDay(60);
+  const log2 = ctxLog(b.host);
+  log2.length = 0;
+  b.handle.setDay(60);
+  assert.deepEqual(stepped, log2.slice());
+  b.handle.destroy();
+});
+
+test('site labels stand on shared rows and do not overlap, on datasim and on busier streets', () => {
+  // estimated boxes in stage pixels: 0.6 em a character in the monospace font
+  const box = (p, px) => {
+    const name = p.byClass('sm-under-plate-name')[0].textContent;
+    const count = p.byClass('sm-under-plate-count')[0].textContent;
+    const w = 0.6 * px * (name.length + count.length) + (count ? 3 : 0) + 8;
+    const left = parseFloat(p.style.getPropertyValue('left'));
+    const top = parseFloat(p.style.getPropertyValue('top'));
+    return { x0: left - w / 2, x1: left + w / 2, y0: top, y1: top + px * 1.05 + 4, name };
+  };
+  const meets = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+  const check = (study, days) => {
+    const m = mounted(study);
+    const roof = Math.min(...buildWorld(study).sites.map((s) => s.top));
+    for (const d of days) {
+      m.handle.setDay(d);
+      const sites = m.host.byClass('sm-under-plate-site').map((p) => box(p, 10));
+      const buildings = m.host.byClass('sm-under-plate-building').map((p) => box(p, 9));
+      const all = [...sites, ...buildings];
+      for (let i = 0; i < all.length; i++) {
+        for (let j = i + 1; j < all.length; j++) assert.ok(!meets(all[i], all[j]), `day ${d}: ${all[i].name} meets ${all[j].name}`);
+      }
+      // no site label covers a roof or its flag
+      for (const b of sites) assert.ok(b.y1 / 2 <= roof - 5, `${b.name} above the roofs`);
+    }
+    m.handle.destroy();
+  };
+  const all = Array.from({ length: datasim.meta.endDay + 1 }, (_, d) => d);
+  check(datasim, all);
+  for (const n of [16, 20]) {
+    const s = tinyStudy();
+    for (let i = 4; i <= n; i++) s.sites.push({ id: `S${String(i).padStart(4, '0')}`, name: `Site ${i}`, country: 'US', openDay: 3 * i, closeDay: null });
+    check(s, [0, 30, 60, 120]);
+  }
+});
+
+test('the snapshot stamp loses its fresh mark when a day has no snapshot', () => {
+  const a = mounted(tinyStudy());
+  a.handle.setDay(120);
+  a.handle.setDay(26);
+  const b = mounted(tinyStudy(), { day: 26 });
+  const cls = (m) => m.host.byClass('sm-under-stamp')[0].getAttribute('class');
+  assert.equal(cls(a), cls(b));
+  a.handle.destroy();
+  b.handle.destroy();
+});
+
+test("destroy puts back the cursor of a host's stage", () => {
+  const { doc } = makeDoc();
+  const host = doc.createElement('div');
+  const stage = createStage(host, { pixel: true });
+  stage.root.rect = { left: 0, top: 0, width: 960, height: 600 };
+  stage.canvas.style.setProperty('cursor', 'crosshair');
+  const handle = under.mount(host, tinyStudy(), { stage, reducedMotion: true });
+  stage.canvas.dispatch('mousemove', { clientX: 4, clientY: 4 });
+  handle.destroy();
+  assert.equal(stage.canvas.style.getPropertyValue('cursor'), 'crosshair');
+  stage.destroy();
+});
+
+test('a plate pins its card without taking focus; a canvas click moves focus to the card', () => {
+  const s = tinyStudy();
+  const { host, handle, root, click } = mounted(s, { day: 60 });
+  const focused = [];
+  card(host).focus = () => focused.push('card');
+  const plate = host.byClass('sm-under-plate-tank')[0];
+  let stopped = false;
+  plate.dispatch('click', { stopPropagation: () => (stopped = true) });
+  assert.ok(cardShown(host));
+  assert.deepEqual(focused, [], 'focus stays on the plate');
+  assert.equal(stopped, false, 'plate clicks reach the host');
+  root.dispatch('keydown', { key: 'Escape' });
+  assert.equal(cardShown(host), false);
+  const tank = buildWorld(s).tankByTable.get('LB');
+  click(tank.cx, WORLD.tankTop + 20);
+  assert.deepEqual(focused, ['card']);
+  assert.equal(card(host).getAttribute('role'), null, 'the card is not a live region');
+  handle.destroy();
+});
+
+test('hovering the same thing again does not rebuild its card', () => {
+  const s = tinyStudy();
+  const { host, handle, move } = mounted(s, { day: 60 });
+  const tank = buildWorld(s).tankByTable.get('LB');
+  move(tank.cx, WORLD.tankTop + 20);
+  const first = card(host).childNodes[0];
+  move(tank.cx, WORLD.tankTop + 22);
+  assert.equal(card(host).childNodes[0], first);
+  handle.destroy();
+});
+
+test('a bad first day throws before anything is added to el', () => {
+  const { doc } = makeDoc();
+  const host = doc.createElement('div');
+  assert.throws(() => under.mount(host, tinyStudy(), { day: '5' }), TypeError);
+  assert.equal(host.childNodes.length, 0);
+});
+
+test('the sponsor card says which rows start down its shaft', () => {
+  const m = cardModel(datasimWorld, datasimReplay.at(10), { kind: 'sponsor', id: 'sponsor' });
+  assert.ok(m.lines.some(([, t]) => /study-level events \(no participant and no site\)/.test(t)));
+  assert.equal(countUpTo([1, 2, 2, 5], 2), 3);
 });

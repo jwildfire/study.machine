@@ -9,7 +9,7 @@
 
 import { statusName } from '../../core/palette.js';
 import { dateOf } from '../../core/study.js';
-import { FINAL_OUTCOMES, departmentFor, latestRow } from './world.js';
+import { FINAL_OUTCOMES, countUpTo, departmentFor, latestRow } from './world.js';
 
 /** The most columns of a row a card lists. */
 const ROW_COLUMNS = 12;
@@ -108,11 +108,11 @@ export function cardModel(world, state, hit, palette) {
       if (zone) {
         const here = Array.from(world.stations.values()).filter((s) => s.zone === zone && s.id !== 'snapshot');
         lines.push(['stations below', list(here.map((s) => s.id))]);
-        const events = here.reduce((n, s) => n + countTo(s.eventDays, day), 0);
-        const rows = here.reduce((n, s) => n + countTo(s.rowDays, day), 0);
+        const events = here.reduce((n, s) => n + countUpTo(s.eventDays, day), 0);
+        const rows = here.reduce((n, s) => n + countUpTo(s.rowDays, day), 0);
         lines.push(['so far', `${events} events, ${rows} rows`]);
       } else {
-        lines.push(['', 'Rows from events with no participant (the study and its sites) start down this shaft.']);
+        lines.push(['', 'Rows from study-level events (no participant and no site) start down this shaft.']);
       }
       if (hit.kind === 'dm') {
         if (world.snapshots.length === 0) lines.push(['snapshots', 'none in this study']);
@@ -133,8 +133,8 @@ export function cardModel(world, state, hit, palette) {
         break;
       }
       lines.push(['event types', list(s.types)]);
-      lines.push(['events', `${countTo(s.eventDays, day)} so far, ${s.totalEvents} in the study`]);
-      lines.push(['rows', `${countTo(s.rowDays, day)} so far, ${s.totalRows} in the study`]);
+      lines.push(['events', `${countUpTo(s.eventDays, day)} so far, ${s.totalEvents} in the study`]);
+      lines.push(['rows', `${countUpTo(s.rowDays, day)} so far, ${s.totalRows} in the study`]);
       lines.push(['writes to', list(s.tables)]);
       break;
     }
@@ -170,18 +170,6 @@ export function cardModel(world, state, hit, palette) {
       return null;
   }
   return { title, tag, lines, row };
-}
-
-/** Number of items in a sorted array that are <= value. */
-function countTo(sorted, value) {
-  let lo = 0;
-  let hi = sorted.length;
-  while (lo < hi) {
-    const mid = (lo + hi) >>> 1;
-    if (sorted[mid] <= value) lo = mid + 1;
-    else hi = mid;
-  }
-  return lo;
 }
 
 /**

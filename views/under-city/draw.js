@@ -81,7 +81,41 @@ export const SCENERY = Object.freeze({
   edgeLight: 'rgba(255,255,255,.35)',
   edgeDark: 'rgba(0,0,0,.3)',
   flashWhite: '#ffffff',
+  signPlate: '#f6f3ea',
+  badgeEdge: '#15171a',
+  camera: '#2a2d33',
+  lens: '#8fa3b8',
 });
+
+/**
+ * A 3 x 5 pixel font, just the letters the building signs use. Each letter
+ * is five rows of three bits, top row first, left pixel the high bit.
+ */
+const GLYPHS = Object.freeze({
+  A: [2, 5, 7, 5, 5],
+  B: [6, 5, 6, 5, 6],
+  D: [6, 5, 5, 5, 6],
+  L: [4, 4, 4, 4, 7],
+  M: [5, 7, 7, 5, 5],
+  N: [6, 5, 5, 5, 5],
+  P: [6, 5, 6, 4, 4],
+  S: [3, 4, 2, 1, 6],
+});
+
+/** Paint a short sign in the 3 x 5 font, 4 px a letter, with a light plate behind it. */
+function sign(g, text, cx, y, color) {
+  const w = text.length * 4 + 1;
+  const x = Math.round(cx - w / 2);
+  rect(g, x - 1, y - 1, w + 1, 7, SCENERY.signPlate);
+  g.fillStyle = color;
+  for (let i = 0; i < text.length; i++) {
+    const rows = GLYPHS[text[i]];
+    if (!rows) continue;
+    for (let r = 0; r < 5; r++) {
+      for (let c = 0; c < 3; c++) if (rows[r] & (4 >> c)) g.fillRect(x + i * 4 + c, y + r, 1, 1);
+    }
+  }
+}
 
 function rect(g, x, y, w, h, c) {
   g.fillStyle = c;
@@ -159,6 +193,7 @@ export function paintStatic(g, world, palette = PALETTE) {
 
   // buildings
   building(g, world.sponsor, SCENERY.sponsorWall, SCENERY.sponsorTrim, SCENERY.glass);
+  sign(g, 'SPN', world.sponsor.door, world.sponsor.top + 4, SCENERY.sponsorTrim);
   world.sites.forEach((s, i) => {
     building(g, s, i % 2 ? SCENERY.wallB : SCENERY.wallA, SCENERY.siteTrim, SCENERY.glass);
     if (s.w >= 8) {
@@ -169,7 +204,9 @@ export function paintStatic(g, world, palette = PALETTE) {
     }
   });
   building(g, world.lab, SCENERY.labWall, SCENERY.labTrim, SCENERY.labGlass);
+  sign(g, 'LAB', world.lab.door, world.lab.top + 4, SCENERY.labTrim);
   building(g, world.dm, SCENERY.dmWall, SCENERY.dmTrim, SCENERY.dmGlass);
+  sign(g, 'DM', world.dm.door, world.dm.top + 4, SCENERY.siteTrim);
   rect(g, world.dm.door + 14, world.dm.top - 10, 1, 10, SCENERY.mast);
   rect(g, world.dm.door + 13, world.dm.top - 11, 3, 1, SCENERY.cross);
 
@@ -193,6 +230,11 @@ export function paintStatic(g, world, palette = PALETTE) {
   const pipes = pipesOf(world);
   for (const [x0, x1, y] of pipes.h) hpipe(g, x0, x1, y);
   for (const [x, y0, y1] of pipes.v) vpipe(g, x, y0, y1);
+  // a badge on each site's shaft, in the color of the site level
+  for (const s of world.sites) {
+    rect(g, s.door - 3, W.basementTop - 1, 7, 7, SCENERY.badgeEdge);
+    rect(g, s.door - 2, W.basementTop, 5, 5, laneColor('site', palette));
+  }
 
   // stations: a grey box with a stripe in the color of its event type
   for (const s of world.stations.values()) {
@@ -205,6 +247,12 @@ export function paintStatic(g, world, palette = PALETTE) {
     rect(g, s.x + s.w - 1, top, 1, h, SCENERY.stationDark);
     rect(g, s.x + 1, top + 1, s.w - 2, 3, laneColor(s.id, palette));
     rect(g, s.x + 2, top + 6, s.w - 4, 7, SCENERY.screen);
+    if (s.id === 'snapshot' && s.w >= 10) {
+      // a small camera on the snapshot station's screen
+      const cx = s.x + Math.floor(s.w / 2);
+      rect(g, cx - 3, top + 7, 6, 5, SCENERY.camera);
+      rect(g, cx - 1, top + 8, 2, 3, SCENERY.lens);
+    }
   }
 
   // tank shells

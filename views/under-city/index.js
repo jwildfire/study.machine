@@ -18,7 +18,7 @@ import { createReplay } from '../../core/replay.js';
 import { createEmitter } from '../../core/emitter.js';
 import { createDom, toggleClass } from '../../core/dom.js';
 import { PALETTE, statusName } from '../../core/palette.js';
-import { WORLD, buildWorld, sceneAt, rowsEntering, cartPath, pointAt, hitTest, selectFor, departmentFor } from './world.js';
+import { WORLD, buildWorld, sceneAt, rowsEntering, cartPath, pointAt, hitTest, selectFor, departmentFor, stationKey } from './world.js';
 import { paintStatic, paintDynamic } from './draw.js';
 import { cardModel, cardNodes } from './cards.js';
 
@@ -30,43 +30,126 @@ export const meta = Object.freeze({ id: 'under-city', name: 'Under the city', pi
 
 /**
  * The most cartridges on their way at once. Rows past this go straight into
- * their tank, except the followed participant's, which always travel.
+ * their tank, except the followed participant's, which have their own cap.
  * @type {number}
  */
 export const MAX_CARTS = 140;
 
 /**
- * How fast cartridges travel, in world pixels a second.
+ * The most of the followed participant's cartridges on their way at once,
+ * on top of `MAX_CARTS`. Their rows past this go straight into their tank.
+ * @type {number}
+ */
+export const MAX_MINE_CARTS = 40;
+
+/**
+ * How fast cartridges travel at an easy pace, in world pixels a second.
  * @type {number}
  */
 export const CART_SPEED = 180;
 
 /**
- * How fast people walk, in world pixels a second.
+ * How fast people walk at an easy pace, in world pixels a second.
  * @type {number}
  */
 export const WALK_SPEED = 60;
 
 /**
- * Which of a day's rows travel as cartridges: rows in order while fewer than
- * `max` cartridges are on their way, and every row of the followed
- * participant whatever the count. The rest go straight into their tanks.
- * Pure, so it can be tested.
+ * The largest step forward, in days, that animates. A larger step, or any
+ * step back, places everything at rest.
+ * @type {number}
+ */
+export const MAX_STEP_DAYS = 3;
+
+/** How long a person stands at their site's door for a visit, in seconds. */
+const VISIT_HOLD = 0.5;
+
+/**
+ * How much faster cartridges and walkers move when the host steps through
+ * days quickly: 1 up to 4 days a second, then with the square root of the
+ * pace, at most 3 times. The view never reads the host's speed; it infers the
+ * pace from how often the day steps forward.
  *
- * @param {ReadonlyArray<{participant: ?string}>} entries  The day's rows, from `rowsEntering`.
- * @param {number} already      Cartridges already on their way.
+ * @param {number} daysPerSecond
+ * @returns {number}  A factor from 1 to 3.
+ */
+export function paceFactor(daysPerSecond) {
+  if (!(daysPerSecond > 4)) return 1;
+  return Math.min(3, Math.sqrt(daysPerSecond / 4));
+}
+
+/**
+ * A day's rows in a fair order: one row from each station in turn and,
+ * within a station, one row from each of its tables in turn. Where the turn
+ * starts moves with `turn`, so on busy days, when only some rows can travel,
+ * every station and table gets its share. Pure, so it can be tested.
+ *
+ * @template {{station: ?string, table: string}} T
+ * @param {ReadonlyArray<T>} entries  The day's rows, from `rowsEntering`.
+ * @param {number} [turn=0]  Where the turn starts (the view passes the day).
+ * @returns {T[]}  The same rows, reordered.
+ */
+export function fairOrder(entries, turn = 0) {
+  const groups = new Map();
+  for (const e of entries) {
+    const k = e.station == null ? '' : e.station;
+    let byTable = groups.get(k);
+    if (!byTable) groups.set(k, (byTable = new Map()));
+    let queue = byTable.get(e.table);
+    if (!queue) byTable.set(e.table, (queue = []));
+    queue.push(e);
+  }
+  const t = Math.max(0, Math.floor(turn) || 0);
+  const stations = Array.from(groups.values()).map((byTable) => {
+    const queues = Array.from(byTable.values());
+    return { queues, taken: queues.map(() => 0), next: t % queues.length };
+  });
+  const out = [];
+  let i = stations.length ? t % stations.length : 0;
+  while (out.length < entries.length) {
+    const s = stations[i];
+    for (let k = 0; k < s.queues.length; k++) {
+      const j = (s.next + k) % s.queues.length;
+      if (s.taken[j] < s.queues[j].length) {
+        out.push(s.queues[j][s.taken[j]]);
+        s.taken[j] += 1;
+        s.next = (j + 1) % s.queues.length;
+        break;
+      }
+    }
+    i = (i + 1) % stations.length;
+  }
+  return out;
+}
+
+/**
+ * Which of a day's rows travel as cartridges, in the fair order of
+ * `fairOrder`: rows while fewer than `max` cartridges are on their way, and
+ * the followed participant's rows while fewer than `maxMine` of theirs are.
+ * The rest go straight into their tanks. Pure, so it can be tested.
+ *
+ * @param {ReadonlyArray<{participant: ?string, station: ?string, table: string}>} entries  From `rowsEntering`.
+ * @param {number} already      Cartridges already on their way, the followed participant's included.
  * @param {?string} followId    The participant followed, or null.
- * @param {number} [max=MAX_CARTS]
+ * @param {object} [options]
+ * @param {number} [options.max=MAX_CARTS]          Cap on all cartridges but the followed participant's.
+ * @param {number} [options.mine=0]                 The followed participant's cartridges already on their way.
+ * @param {number} [options.maxMine=MAX_MINE_CARTS] Cap on the followed participant's cartridges.
+ * @param {number} [options.turn=0]                 Where the fair order starts.
  * @returns {Array<{entry: object, mine: boolean}>}
  */
-export function cartsToSend(entries, already, followId, max = MAX_CARTS) {
+export function cartsToSend(entries, already, followId, options = {}) {
+  const max = options.max ?? MAX_CARTS;
+  const maxMine = options.maxMine ?? MAX_MINE_CARTS;
   const out = [];
   let n = already;
-  for (const entry of entries) {
+  let m = options.mine ?? 0;
+  for (const entry of fairOrder(entries, options.turn ?? 0)) {
     const mine = followId != null && entry.participant === followId;
-    if (!mine && n >= max) continue;
+    if (mine ? m >= maxMine : n >= max) continue;
     out.push({ entry, mine });
     n += 1;
+    if (mine) m += 1;
   }
   return out;
 }
@@ -88,13 +171,20 @@ function within(el, node) {
 
 /**
  * Move a walker one frame along its route: along x first, then y, as the
- * sketch did. Returns true while it still has somewhere to go.
+ * sketch did. A route point with a `hold` makes the walker stand there that
+ * many seconds before going on. Returns true while it still has somewhere to
+ * go or is standing for a hold.
  *
- * @param {{x: number, y: number, route: Array<{x: number, y: number}>}} a
+ * @param {{x: number, y: number, hold?: number, route: Array<{x: number, y: number, hold?: number}>}} a
  * @param {number} step  Pixels to move this frame.
+ * @param {number} [dt=0]  Seconds this frame lasts, for holds.
  * @returns {boolean}
  */
-export function walk(a, step) {
+export function walk(a, step, dt = 0) {
+  if (a.hold > 0) {
+    a.hold = Math.max(0, a.hold - dt);
+    if (a.hold > 0) return true;
+  }
   let left = step;
   while (a.route.length > 0 && left > 0) {
     const tg = a.route[0];
@@ -109,9 +199,15 @@ export function walk(a, step) {
       a.y = m === Math.abs(dy) ? tg.y : a.y + Math.sign(dy) * m;
       left -= m;
     }
-    if (a.x === tg.x && a.y === tg.y) a.route.shift();
+    if (a.x === tg.x && a.y === tg.y) {
+      a.route.shift();
+      if (tg.hold > 0) {
+        a.hold = tg.hold;
+        break;
+      }
+    }
   }
-  return a.route.length > 0;
+  return a.route.length > 0 || a.hold > 0;
 }
 
 /**
@@ -132,6 +228,7 @@ export function walk(a, step) {
 export function mount(el, study, options = {}) {
   if (!el || typeof el.appendChild !== 'function') throw new TypeError('under-city.mount: needs an element');
   const replay = createReplay(study);
+  const firstDay = replay.clampDay(options.day ?? replay.firstDay);
   const doc = el.ownerDocument;
   const win = doc.defaultView || null;
   const { h, clear } = createDom(doc);
@@ -145,6 +242,8 @@ export function mount(el, study, options = {}) {
   const ownStage = !options.stage;
   const stage = options.stage || createStage(el, { pixel: true });
   const ctx = stage.ctx;
+  // a host's stage keeps its own cursor: put it back on destroy
+  const hostCursor = !ownStage && stage.canvas ? stage.canvas.style.getPropertyValue('cursor') : '';
   const canPaint = Boolean(ctx && typeof ctx.fillRect === 'function');
 
   const raf = win && typeof win.requestAnimationFrame === 'function' ? (fn) => win.requestAnimationFrame(fn) : null;
@@ -172,11 +271,13 @@ export function mount(el, study, options = {}) {
   // --- the layers over the canvas: plates (labels you can click), the snapshot stamp, the card
   const plates = h('div', { class: 'sm-under-plates', role: 'group', 'aria-label': 'Places in the city and under it' });
   const stamp = h('div', { class: 'sm-under-stamp', hidden: true, 'aria-live': 'polite' });
-  const card = h('div', { class: 'sm-under-card', hidden: true, role: 'status', tabindex: '-1' });
-  const layer = h('div', { class: 'sm-under-layer' }, plates, stamp, card);
+  // not a live region: it changes with every hover
+  const card = h('div', { class: 'sm-under-card', hidden: true, tabindex: '-1' });
+  const at = (x, y) => ({ left: `${x * SCALE}px`, top: `${y * SCALE}px` });
+  const caption = h('div', { class: 'sm-under-caption', style: at(420, 179) }, 'the database: one tank per raw table');
+  const layer = h('div', { class: 'sm-under-layer' }, plates, caption, stamp, card);
   stage.root.appendChild(layer);
 
-  const at = (x, y) => ({ left: `${x * SCALE}px`, top: `${y * SCALE}px` });
   const plateNodes = [];
   function plate(cls, x, y, hit, name) {
     const label = h('span', { class: 'sm-under-plate-name' }, name);
@@ -188,10 +289,7 @@ export function mount(el, study, options = {}) {
         class: ['sm-under-plate', cls],
         style: at(x, y),
         on: {
-          click: (ev) => {
-            if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
-            press(hit, { x, y });
-          },
+          click: () => press(hit, { x, y }, true),
           mouseenter: () => hover(hit, { x, y }),
           mouseleave: () => hover(null),
           focus: () => hover(hit, { x, y }),
@@ -210,8 +308,9 @@ export function mount(el, study, options = {}) {
   for (const s of world.stations.values()) {
     plate('sm-under-plate-station', s.cx, W.stationTop + W.stationHeight + 1 + s.row * 8, { kind: 'station', id: s.id }, s.id);
   }
+  // site labels stand on shared lines above the tallest roof, so neighbors on one row never meet
   const sitePlates = world.sites.map((s) =>
-    plate('sm-under-plate-site', s.door, s.top - 9 - s.row * 8, { kind: 'site', id: s.id }, s.id),
+    plate('sm-under-plate-site', s.door, world.siteLabelY - s.row * 8, { kind: 'site', id: s.id }, s.id),
   );
   for (const b of world.buildings) {
     plate('sm-under-plate-building', b.door, b.top - 9, { kind: b.key, id: b.key }, b.name);
@@ -229,7 +328,7 @@ export function mount(el, study, options = {}) {
   if (ownStage && stage.canvas) stage.canvas.setAttribute('role', 'img');
 
   // --- state
-  let day = replay.clampDay(options.day ?? replay.firstDay);
+  let day = firstDay;
   let state = replay.at(day);
   let scene = sceneAt(world, state);
   let followId = null;
@@ -245,9 +344,13 @@ export function mount(el, study, options = {}) {
   let dmFlash = 0;
   let shown = null; // the hit whose card is showing
   let pinned = null; // the hit whose card is pinned
+  // the pace the host steps at, inferred from frames: days a second, and the bookkeeping for it
+  let pace = 0;
+  let stepsSinceFrame = 0;
+  let lastStepT = null;
 
   function placeAtRest() {
-    actors = new Map(scene.people.map((p) => [p.id, { x: p.x, y: p.y, route: [] }]));
+    actors = new Map(scene.people.map((p) => [p.id, { x: p.x, y: p.y, hold: 0, route: [] }]));
     carts = [];
     inFlight = {};
     stationFlash = {};
@@ -282,12 +385,20 @@ export function mount(el, study, options = {}) {
     );
   }
 
-  function describe() {
+  /** Tank labels count the rows that have landed: the day's rows minus cartridges still on their way. */
+  function describeTanks() {
     for (const [i, p] of tankPlates.entries()) {
       const t = scene.tanks[i];
-      p.count.textContent = String(t.count);
-      p.el.setAttribute('aria-label', `Table ${t.table}: ${t.count} rows by ${scene.date}, ${t.total} in the study`);
+      const landed = Math.max(0, t.count - (inFlight[t.table] || 0));
+      const label = `Table ${t.table}: ${landed} rows by ${scene.date}, ${t.total} in the study`;
+      if (p.el.getAttribute('aria-label') === label) continue;
+      p.count.textContent = String(landed);
+      p.el.setAttribute('aria-label', label);
     }
+  }
+
+  function describe() {
+    describeTanks();
     for (const [i, p] of areaPlates.entries()) {
       const a = scene.areas[i];
       p.count.textContent = String(a.count);
@@ -296,9 +407,12 @@ export function mount(el, study, options = {}) {
     for (const [i, p] of sitePlates.entries()) {
       const s = scene.sites[i];
       const geo = study.sites[i];
-      p.count.textContent = s.open ? String(s.enrolled) : '';
+      const notYet = !s.open && state.day < geo.openDay;
+      const long = !world.sites[i].short;
+      if (s.open) p.count.textContent = long ? `${s.enrolled} enrolled` : String(s.enrolled);
+      else p.count.textContent = long ? (notYet ? `opens day ${geo.openDay}` : 'closed') : '';
       toggleClass(p.el, 'sm-under-plate-shut', !s.open);
-      const how = s.open ? `open, ${s.enrolled} enrolled` : state.day < geo.openDay ? `opens day ${geo.openDay}` : 'closed';
+      const how = s.open ? `open, ${s.enrolled} enrolled` : notYet ? `opens day ${geo.openDay}` : 'closed';
       p.el.setAttribute('aria-label', `Site ${s.id} (${geo.name}): ${how}`);
     }
     if (scene.snapshot) {
@@ -308,6 +422,7 @@ export function mount(el, study, options = {}) {
     } else {
       stamp.textContent = '';
       setHidden(stamp, true);
+      toggleClass(stamp, 'sm-under-stamp-fresh', false);
     }
     if (ownStage && stage.canvas) {
       const screened = scene.people.length;
@@ -358,7 +473,12 @@ export function mount(el, study, options = {}) {
     else hideCard();
   }
 
-  function press(hit, spot) {
+  /**
+   * A click on a thing, from the canvas or a plate. A pinned card takes focus
+   * only after a canvas click, so Escape reaches the stage; a plate keeps
+   * focus, so Enter on it again unpins and Escape leaves focus on it.
+   */
+  function press(hit, spot, fromPlate = false) {
     if (destroyed) return;
     if (!hit) {
       hideCard();
@@ -372,7 +492,7 @@ export function mount(el, study, options = {}) {
     } else {
       pinned = hit;
       showCard(hit, spot, true);
-      if (typeof card.focus === 'function') card.focus({ preventScroll: true });
+      if (!fromPlate && typeof card.focus === 'function') card.focus({ preventScroll: true });
     }
     if (sel) emitter.emit('select', sel);
   }
@@ -389,6 +509,7 @@ export function mount(el, study, options = {}) {
     const hit = found ? found.hit : null;
     if (stage.canvas) stage.canvas.style.setProperty('cursor', hit ? 'pointer' : 'default');
     if (pinned) return;
+    if (hit && same(hit, shown)) return; // the same card is up: nothing to rebuild
     if (hit) showCard(hit, { x: found.p.x, y: found.p.y }, false);
     else hideCard();
   }
@@ -416,7 +537,7 @@ export function mount(el, study, options = {}) {
   // --- motion
   function busy() {
     if (carts.length > 0 || dmFlash > 0) return true;
-    for (const a of actors.values()) if (a.route.length > 0) return true;
+    for (const a of actors.values()) if (a.route.length > 0 || a.hold > 0) return true;
     for (const k in stationFlash) if (stationFlash[k] > 0) return true;
     for (const k in tankFlash) if (tankFlash[k] > 0) return true;
     return false;
@@ -434,17 +555,30 @@ export function mount(el, study, options = {}) {
     if (destroyed) return;
     const dt = lastT === null ? 0 : Math.min(0.1, Math.max(0, (t - lastT) / 1000));
     lastT = t;
+    if (stepsSinceFrame > 0) {
+      // days stepped since the last frame that saw a step, over the time between them
+      if (lastStepT !== null && t > lastStepT) {
+        const now = (stepsSinceFrame * 1000) / (t - lastStepT);
+        pace = pace > 0 ? pace * 0.7 + now * 0.3 : now;
+      }
+      lastStepT = t;
+      stepsSinceFrame = 0;
+    }
+    const fast = paceFactor(pace);
     const keep = [];
+    let landed = false;
     for (const c of carts) {
-      c.d += CART_SPEED * dt;
+      c.d += CART_SPEED * fast * dt;
       if (c.d >= c.path.len) {
         const tb = c.entry.table;
         inFlight[tb] = Math.max(0, (inFlight[tb] || 0) - 1);
         if (c.mine) tankFlash[tb] = 1;
+        landed = true;
       } else keep.push(c);
     }
     carts = keep;
-    for (const a of actors.values()) walk(a, WALK_SPEED * dt);
+    if (landed) describeTanks();
+    for (const a of actors.values()) walk(a, WALK_SPEED * fast * dt, dt);
     for (const k in stationFlash) stationFlash[k] = Math.max(0, stationFlash[k] - dt);
     for (const k in tankFlash) tankFlash[k] = Math.max(0, tankFlash[k] - dt);
     dmFlash = Math.max(0, dmFlash - dt);
@@ -453,17 +587,24 @@ export function mount(el, study, options = {}) {
     else lastT = null;
   }
 
-  /** The host stepped forward one day: walkers and cartridges for that day. */
-  function stepForward(before) {
+  /**
+   * The host stepped forward onto day `d`: walkers and cartridges for that
+   * day. `before` is the scene of the day before, `now` and `st` the scene
+   * and replay state of day `d`.
+   */
+  function stepForward(before, now, st, d) {
     const was = new Map(before.people.map((p) => [p.id, p]));
+    // people whose visit is today walk to their site's door, stand there a moment and come back
+    const visiting = new Set();
+    for (const e of st.events) if (e.participant != null && stationKey(e.type) === 'visit') visiting.add(e.participant);
     const next = new Map();
-    for (const p of scene.people) {
+    for (const p of now.people) {
       let a = actors.get(p.id);
       const prev = was.get(p.id);
       if (!a) {
         const door = world.siteById.get(p.site);
         const fromLeft = !door || door.door < W.width / 2;
-        a = { x: fromLeft ? -4 : W.width + 3, y: W.walkY, route: [{ x: p.x, y: W.walkY }, { x: p.x, y: p.y }] };
+        a = { x: fromLeft ? -4 : W.width + 3, y: W.walkY, hold: 0, route: [{ x: p.x, y: W.walkY }, { x: p.x, y: p.y }] };
       } else if (p.area >= 0 && !(prev && prev.area >= 0)) {
         a.route = [{ x: a.x, y: W.walkY }, { x: p.x, y: W.walkY }, { x: p.x, y: p.y }];
       } else if (a.route.length > 0) {
@@ -471,19 +612,26 @@ export function mount(el, study, options = {}) {
       } else if (a.x !== p.x || a.y !== p.y) {
         a.route = [{ x: p.x, y: p.y }];
       }
+      const site = p.area < 0 && visiting.has(p.id) ? world.siteById.get(p.site) : null;
+      if (site && !a.route.some((r) => r.hold > 0)) {
+        const end = a.route.length > 0 ? a.route.pop() : { x: p.x, y: p.y };
+        a.route.push({ x: site.door - 1, y: W.ground - 5, hold: VISIT_HOLD }, { x: site.door - 1, y: end.y }, end);
+      }
       next.set(p.id, a);
     }
     actors = next;
-    cartsToSend(rowsEntering(world, day), carts.length, followId).forEach(({ entry, mine }, i) => {
+    const mineNow = carts.reduce((n, c) => n + (c.mine ? 1 : 0), 0);
+    const send = cartsToSend(rowsEntering(world, d), carts.length, followId, { mine: mineNow, turn: d });
+    send.forEach(({ entry, mine }, i) => {
       carts.push({ entry, path: cartPath(world, entry), d: -Math.min(80, i * 5), mine });
       inFlight[entry.table] = (inFlight[entry.table] || 0) + 1;
     });
-    for (const e of state.events) {
+    for (const e of st.events) {
       const k = world.stationOf.get(e.id);
       if (!k) continue;
       stationFlash[k] = Math.max(stationFlash[k] || 0, followId !== null && e.participant === followId ? 1.4 : 0.35);
     }
-    if (world.snapshotSet.has(day)) {
+    if (world.snapshotSet.has(d)) {
       dmFlash = 0.9;
       if (world.stations.has('snapshot')) stationFlash.snapshot = 1;
     }
@@ -503,15 +651,26 @@ export function mount(el, study, options = {}) {
       if (destroyed) return;
       const next = replay.clampDay(d);
       const prev = day;
-      const before = scene;
-      day = next;
-      state = replay.at(day);
-      scene = sceneAt(world, state);
-      if (next === prev + 1 && !reducedMotion && raf) {
-        stepForward(before);
+      const gap = next - prev;
+      if (gap >= 1 && gap <= MAX_STEP_DAYS && !reducedMotion && raf) {
+        // a small step forward plays each day in turn, so nothing in flight is lost
+        for (let k = prev + 1; k <= next; k++) {
+          const before = scene;
+          day = k;
+          state = replay.at(k);
+          scene = sceneAt(world, state);
+          stepForward(before, scene, state, k);
+        }
+        stepsSinceFrame += gap;
       } else {
+        day = next;
+        state = replay.at(day);
+        scene = sceneAt(world, state);
         stopFrames();
         placeAtRest();
+        stepsSinceFrame = 0;
+        lastStepT = null;
+        pace = 0;
       }
       render();
     },
@@ -540,7 +699,7 @@ export function mount(el, study, options = {}) {
       if (ownStage) {
         stage.destroy();
       } else {
-        if (stage.canvas) stage.canvas.style.setProperty('cursor', '');
+        if (stage.canvas) stage.canvas.style.setProperty('cursor', hostCursor);
         if (canPaint && typeof ctx.clearRect === 'function') ctx.clearRect(0, 0, stage.width, stage.height);
       }
     },

@@ -69,6 +69,9 @@ const UPPER_ZONE = Object.freeze({ x0: 4, x1: 262 });
 /** The park, one area per final outcome. */
 const PARK = Object.freeze({ x0: 358, x1: 480, top: 48 });
 
+/** Windows a site lights for each of its participants at the site now. */
+const WINDOWS_PER_PERSON = 2;
+
 /** How many rows of people stand in front of a site, and in a park area, before the rest overlap. */
 const CROWD_ROWS = 4;
 const AREA_ROWS = 10;
@@ -96,8 +99,14 @@ export function hash01(text) {
   return (h >>> 0) / 4294967296;
 }
 
-/** Number of items in a sorted array that are <= value. */
-function countUpTo(sorted, value) {
+/**
+ * How many items of a sorted array are at or below a value (a binary search).
+ *
+ * @param {ReadonlyArray<number>} sorted  Numbers in ascending order.
+ * @param {number} value
+ * @returns {number}
+ */
+export function countUpTo(sorted, value) {
   let lo = 0;
   let hi = sorted.length;
   while (lo < hi) {
@@ -248,14 +257,42 @@ export function layoutStations(keys, snapshots = false) {
   return out;
 }
 
+/** Room, in world pixels, that a site label with words needs (about 120 stage pixels at 10 px type). */
+const LONG_LABEL_WIDTH = 64;
+
+/** How many rows of site labels a street with buildings `pitch` world pixels apart needs (1 to 3). */
+function labelRows(pitch) {
+  if (pitch >= LONG_LABEL_WIDTH) return 1;
+  if (pitch * 2 >= LONG_LABEL_WIDTH) return 2;
+  return 3;
+}
+
+/**
+ * The line, in world pixels, that the lowest row of site labels stands on:
+ * above the tallest site's roof and its flag, the same for every site, so
+ * labels on one row line up whatever the buildings' heights.
+ *
+ * @param {Array<{top: number}>} sites  From `layoutSites`.
+ * @returns {number}
+ */
+export function siteLabelLine(sites) {
+  if (sites.length === 0) return WORLD.ground - 60;
+  return Math.min(...sites.map((s) => s.top)) - 13;
+}
+
 /**
  * Lay out one building per site along the street, in the study's site
  * order. Heights come from a hash of the site id, so they never change.
  * Each building has a grid of windows, listed in the order they light.
  *
+ * Site labels stand on up to three rows above the roofs (`row`), so that
+ * labels on one row are at least three buildings apart when the street is
+ * crowded. `short` is true when even that leaves too little room for a label
+ * with words, so labels show only the site id and its number.
+ *
  * @param {Array<{id: string}>} sites
  * @returns {Array<{id: string, index: number, x: number, w: number, top: number, door: number, cols: number,
- *   crowdX: number, row: number, windows: number[][]}>}
+ *   crowdX: number, row: number, short: boolean, windows: number[][]}>}
  */
 export function layoutSites(sites) {
   const n = sites.length;
@@ -263,6 +300,8 @@ export function layoutSites(sites) {
   const span = SITE_ZONE.x1 - SITE_ZONE.x0;
   const pitch = span / n;
   const w = Math.max(3, Math.min(40, Math.round(pitch) - (pitch >= 12 ? 5 : 1)));
+  const rows = labelRows(pitch);
+  const short = pitch * rows < LONG_LABEL_WIDTH;
   return sites.map((s, index) => {
     const x = Math.round(SITE_ZONE.x0 + index * pitch + (pitch - w) / 2);
     const top = WORLD.ground - (46 + Math.round(hash01('height|' + s.id) * 22));
@@ -281,7 +320,8 @@ export function layoutSites(sites) {
       door: x + Math.floor(w / 2),
       cols: Math.max(1, Math.floor((pitch - 1) / 4)),
       crowdX,
-      row: pitch < 30 ? index % 2 : 0,
+      row: index % rows,
+      short,
       windows,
     };
   });
@@ -402,13 +442,6 @@ export function buildWorld(study) {
   }
   const maxTotal = Math.max(1, ...Object.values(totals));
 
-  // the most participants any site enrolls over the whole study: a full building of lit windows
-  const enrolledAtEnd = new Map();
-  for (const p of study.participants) {
-    if (p.enrollDay != null) enrolledAtEnd.set(p.site, (enrolledAtEnd.get(p.site) || 0) + 1);
-  }
-  const maxEnrolled = Math.max(1, ...enrolledAtEnd.values());
-
   const byId = (a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
   const crowdOrder = study.participants.slice().sort((a, b) => a.screenDay - b.screenDay || byId(a, b));
   const areaOrder = study.participants
@@ -445,7 +478,7 @@ export function buildWorld(study) {
     rowsByDay,
     totals,
     maxTotal,
-    maxEnrolled,
+    siteLabelY: siteLabelLine(sites),
     snapshots,
     snapshotSet: new Set(snapshots),
     crowdOrder,
@@ -477,8 +510,9 @@ export function tankLevel(count, maxTotal) {
  * - People: everyone screened by the day. A participant whose outcome is
  *   final stands in its park area, in the order they got there; everyone
  *   else stands in front of their site, in the order they were screened.
- * - Sites: open or not, enrolled so far, and how many windows are lit
- *   (enrolled so far against the busiest site's whole enrollment).
+ * - Sites: open or not, enrolled so far, how many of its participants are
+ *   at the site now (`here`), and how many windows are lit: two for each
+ *   person here, up to every window, so the street dims as the study ends.
  * - Stations: events handled and rows written so far.
  * - Tanks: rows so far, rows in the whole study, and the fill height.
  * - Areas: people per final outcome so far.
@@ -533,8 +567,9 @@ export function sceneAt(world, state) {
   const sites = world.sites.map((s) => {
     const open = state.openSites.has(s.id);
     const enrolled = state.enrolledBySite.get(s.id) || 0;
-    const lit = open && enrolled > 0 ? Math.min(s.windows.length, Math.max(1, Math.round((s.windows.length * enrolled) / world.maxEnrolled))) : 0;
-    return { id: s.id, open, enrolled, lit, here: crowd.get(s.id) || 0 };
+    const here = crowd.get(s.id) || 0;
+    const lit = open ? Math.min(s.windows.length, here * WINDOWS_PER_PERSON) : 0;
+    return { id: s.id, open, enrolled, lit, here };
   });
   const stations = Array.from(world.stations.values()).map((st) => ({
     id: st.id,
