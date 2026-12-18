@@ -1,0 +1,47 @@
+/* The landing page. System fonts only. */
+
+body {
+  margin: 0;
+  background: #15171a;
+  color: #f6f3ea;
+  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+.home {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 48px 20px;
+}
+
+.home h1 {
+  margin: 0 0 12px;
+  font-size: 28px;
+}
+
+a {
+  color: #9fc3e8;
+}
+
+.home-go a {
+  display: inline-block;
+  padding: 8px 16px;
+  border-radius: 6px;
+  background: #f6f3ea;
+  color: #15171a;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.home-go a:focus-visible {
+  outline: 2px solid #ffe36b;
+  outline-offset: 2px;
+}
+
+.home-note {
+  color: #ffe36b;
+}
+
+.home-links {
+  padding-left: 1.2em;
+  color: #8f99a5;
+}

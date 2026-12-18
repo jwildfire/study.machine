@@ -1,0 +1,209 @@
+// Static checks on the source: the rules every core module and page keeps.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join, relative, extname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { stripComments } from './helpers/source.js';
+
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
+const SELF = fileURLToPath(import.meta.url);
+
+function walk(dir, out = []) {
+  for (const name of readdirSync(dir)) {
+    if (name === '.git' || name === 'node_modules') continue;
+    const p = join(dir, name);
+    if (statSync(p).isDirectory()) walk(p, out);
+    else out.push(p);
+  }
+  return out;
+}
+
+const files = walk(ROOT);
+const under = (dir) => files.filter((f) => relative(ROOT, f).startsWith(dir + '/') && extname(f) === '.js');
+const coreJs = under('core');
+const viewJs = under('views');
+const demoJs = under('demo');
+
+const FORBIDDEN = [
+  [/\bfetch\s*\(/, 'fetch'],
+  [/XMLHttpRequest/, 'XMLHttpRequest'],
+  [/\bWebSocket\b/, 'WebSocket'],
+  [/\bEventSource\b/, 'EventSource'],
+  [/sendBeacon/, 'sendBeacon'],
+  [/localStorage|sessionStorage|indexedDB/, 'storage'],
+  [/\.cookie\b/, 'cookies'],
+  [/\beval\s*\(/, 'eval'],
+  [/new\s+Function\b/, 'new Function'],
+  [/\bimport\s*\(/, 'dynamic import'],
+  [/set(?:Timeout|Interval)\s*\(\s*['"`]/, 'string timer'],
+  [/\.(?:inner|outer)HTML\s*=/, 'innerHTML/outerHTML'],
+  [/insertAdjacentHTML\s*\(/, 'insertAdjacentHTML'],
+  [/document\.write/, 'document.write'],
+  [/\b(?:document|ownerDocument|doc)\.(?:query|getElement|body|head|documentElement|forms|all\b)/, 'document-level query'],
+  [/\b(?:window|win|defaultView|globalThis|self)\.[\w$]+\s*=(?!=)/, 'global assignment'],
+  [/setAttribute\(\s*['"]id['"]/, 'element id'],
+  [/setAttribute\(\s*['"]style['"]/, 'style attribute'],
+];
+
+/** Identifiers that reach the page's global objects, checked with strings blanked out. */
+const GLOBAL_REACH = [
+  [/(?<![.\w$])document\b/, 'the global document'],
+  [/(?<![.\w$])window\b/, 'the global window'],
+  [/\bglobalThis\b/, 'globalThis'],
+];
+
+/** The problems one source file has under the rules for core and views. */
+function problemsIn(src, { hostPage = false } = {}) {
+  const code = stripComments(src);
+  const bare = stripComments(src, { strings: 'blank' });
+  const found = [];
+  for (const [pattern, what] of FORBIDDEN) {
+    if (hostPage && what === 'document-level query') continue;
+    if (pattern.test(code)) found.push(what);
+  }
+  if (!hostPage) {
+    for (const [pattern, what] of GLOBAL_REACH) if (pattern.test(bare)) found.push(what);
+  }
+  return found;
+}
+
+test('the source checks catch known-bad code', () => {
+  const bad = [
+    ["const u = 'a//b'; fetch(u);", 'fetch'],
+    ['const u = "x//y"; const r = new XMLHttpRequest();', 'XMLHttpRequest'],
+    ['const re = /["\']/; eval("1");', 'eval'],
+    ['const t = `a ${b ? "//" : ""} c`; localStorage.x = 1;', 'storage'],
+    ['el.ownerDocument.querySelector(".x");', 'document-level query'],
+    ['const doc = el.ownerDocument; doc.querySelector(".x");', 'document-level query'],
+    ['doc.body.appendChild(x);', 'document-level query'],
+    ['document.getElementById("a");', 'document-level query'],
+    ['const win = doc.defaultView; win.foo = 1;', 'global assignment'],
+    ['globalThis.bar = 2;', 'global assignment'],
+    ['el.innerHTML = s;', 'innerHTML/outerHTML'],
+    ['setTimeout("go()", 10);', 'string timer'],
+    ['import("./x.js");', 'dynamic import'],
+    ['el.setAttribute("id", "x");', 'element id'],
+    ['const d = document;', 'the global document'],
+    ['const doc = globalThis.document;', 'globalThis'],
+    ['const w = window;', 'the global window'],
+  ];
+  for (const [snippet, what] of bad) {
+    assert.ok(problemsIn(snippet).includes(what), `${JSON.stringify(snippet)} should be caught as ${what}`);
+  }
+  const fine = [
+    "const s = 'the document is fine as text';",
+    '// fetch( in a comment\nconst a = 1;',
+    '/* window.x = 1 */ const b = 2;',
+    'if (win.matchMedia) x = win.matchMedia("q");',
+    'const same = win.foo === 1;',
+    'const ratio = a / b / c;',
+    "const t = `${el.ownerDocument === doc}`;",
+  ];
+  for (const snippet of fine) assert.deepEqual(problemsIn(snippet), [], JSON.stringify(snippet));
+});
+
+test('core modules use no network, storage, eval, dynamic import, HTML strings or page globals', () => {
+  assert.ok(coreJs.length >= 8);
+  for (const file of coreJs) {
+    assert.deepEqual(problemsIn(readFileSync(file, 'utf8')), [], relative(ROOT, file));
+  }
+});
+
+test('views keep the same rules as core', () => {
+  assert.ok(viewJs.length >= 4);
+  for (const file of viewJs) {
+    assert.deepEqual(problemsIn(readFileSync(file, 'utf8')), [], relative(ROOT, file));
+  }
+});
+
+test('the demo keeps the same rules, except that its host page may find its own element', () => {
+  assert.ok(demoJs.length >= 2);
+  for (const file of demoJs) {
+    const src = readFileSync(file, 'utf8');
+    const rel = relative(ROOT, file);
+    const isHost = rel === join('demo', 'demo.js');
+    assert.deepEqual(problemsIn(src, { hostPage: isHost }), [], rel);
+    if (isHost) {
+      const lookups = stripComments(src).match(/\bdocument\.\w+/g) || [];
+      assert.deepEqual(lookups, ['document.querySelector'], `${rel} looks up only its host`);
+    }
+  }
+});
+
+test('every source file can be scanned', () => {
+  for (const file of files.filter((f) => extname(f) === '.js')) {
+    assert.doesNotThrow(() => stripComments(readFileSync(file, 'utf8'), { strings: 'blank' }), relative(ROOT, file));
+  }
+});
+
+test('views and the demo import only fixed relative paths inside the repository', () => {
+  const allowed = [
+    [viewJs, /^(?:\.\/[a-z-]+(?:\/[a-z-]+)?\.js|\.\.\/\.\.\/core\/[a-z-]+\.js)$/],
+    [demoJs, /^(?:\.\.\/(?:core|views|test\/fixtures)\/[a-z-]+|\.\/[a-z-]+)\.js$/],
+  ];
+  for (const [list, pattern] of allowed) {
+    for (const file of list) {
+      const code = stripComments(readFileSync(file, 'utf8'));
+      for (const m of code.matchAll(/\b(?:import|export)\b[^'"`;]*?\bfrom\s+(['"`])([^'"`]+)\1/g)) {
+        assert.match(m[2], pattern, `${relative(ROOT, file)} imports ${m[2]}`);
+      }
+    }
+  }
+});
+
+test('core imports only core modules, by fixed relative paths', () => {
+  for (const file of coreJs) {
+    const code = stripComments(readFileSync(file, 'utf8'));
+    for (const m of code.matchAll(/\b(?:import|export)\b[^'"`;]*?\bfrom\s+(['"`])([^'"`]+)\1/g)) {
+      assert.match(m[2], /^\.\/[a-z-]+\.js$/, `${relative(ROOT, file)} imports ${m[2]}`);
+    }
+  }
+});
+
+test('every export in core and the views has a JSDoc comment', () => {
+  for (const file of [...coreJs, ...viewJs]) {
+    if (file.endsWith('index.js')) continue; // re-exports only
+    const src = readFileSync(file, 'utf8');
+    for (const m of src.matchAll(/^export (?:const|function|class) (\w+)/gm)) {
+      const before = src.slice(0, m.index).trimEnd();
+      assert.ok(before.endsWith('*/'), `${relative(ROOT, file)}: ${m[1]} has no JSDoc`);
+    }
+  }
+});
+
+test('the package has no dependencies', () => {
+  const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
+  assert.equal(pkg.type, 'module');
+  assert.equal(pkg.private, true);
+  assert.equal(pkg.license, 'Apache-2.0');
+  for (const key of ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies', 'bundledDependencies']) {
+    assert.equal(pkg[key], undefined, key);
+  }
+  assert.ok(!files.some((f) => /(?:package-lock\.json|yarn\.lock|pnpm-lock\.yaml)$/.test(f)));
+});
+
+test('no local home-directory paths in the repository', () => {
+  const homePath = new RegExp(['/', '(?:Users|home)', '/[^/\\s]+'].join('') + '|[A-Za-z]:\\\\Users\\\\');
+  const text = files.filter((f) => f !== SELF && ['.js', '.css', '.html', '.md', '.json', '.yaml', '.yml', '.txt', ''].includes(extname(f)));
+  assert.ok(text.some((f) => extname(f) === '.yaml'), 'the workflow files are scanned');
+  for (const file of text) {
+    const src = readFileSync(file, 'utf8');
+    assert.doesNotMatch(src, homePath, `${relative(ROOT, file)} names a local path`);
+  }
+});
+
+test('every HTML page carries the content security policy and no inline code or style', () => {
+  const csp =
+    '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'self\'; style-src \'self\'; img-src \'self\' data:; base-uri \'none\'; form-action \'none\'">';
+  for (const file of files.filter((f) => extname(f) === '.html')) {
+    const src = readFileSync(file, 'utf8');
+    const rel = relative(ROOT, file);
+    assert.ok(src.includes(csp), `${rel} lacks the CSP meta`);
+    assert.doesNotMatch(src, /<script(?![^>]*\bsrc=)[^>]*>/i, `${rel} has an inline script`);
+    assert.doesNotMatch(src, /<style\b/i, `${rel} has a style block`);
+    assert.doesNotMatch(src, /\sstyle\s*=/i, `${rel} has a style attribute`);
+    assert.doesNotMatch(src, /\son[a-z]+\s*=/i, `${rel} has an inline handler`);
+    assert.doesNotMatch(src, /fonts\.googleapis|fonts\.gstatic|googletagmanager|google-analytics/i, `${rel} loads outside fonts or analytics`);
+  }
+});

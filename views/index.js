@@ -1,0 +1,17 @@
+/**
+ * The views a host can offer, in the order a picker lists them.
+ *
+ * To add a view, import its module here by a fixed path and add it to the
+ * list. Each entry is the module itself (`meta` and `mount`) and its
+ * stylesheet, which the host links once.
+ *
+ * @module views
+ */
+
+import * as classic from './classic/index.js';
+
+/**
+ * Every view, with the stylesheet it needs (a path relative to this folder, or null).
+ * @type {ReadonlyArray<Readonly<{view: {meta: object, mount: Function}, css: ?string}>>}
+ */
+export const VIEWS = Object.freeze([Object.freeze({ view: classic, css: 'classic/classic.css' })]);

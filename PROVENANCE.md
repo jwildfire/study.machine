@@ -1,0 +1,98 @@
+# Provenance
+
+Most of this repository is original. One part is ported from another open-source project.
+
+## The classic city (`views/classic/`)
+
+The city drawing in `views/classic/city.js`, `views/classic/draw.js` and `views/classic/index.js`
+is ported from Sim Study.
+
+| | |
+|---|---|
+| Source repository | https://github.com/jwildfire/sim.study |
+| Tag | v0.7.2 |
+| Commit | 57737d1fef7c0abd0bd9ea64dbc6a543912e8074 |
+| File | `ui.js` |
+| sha256 of that file | `6bcbdd62a8afd7399cb0be05c23143d22ee92ab19431627a2c3d7662f2ccc500` |
+| License | Apache License, Version 2.0 (the same license as this repository; see `LICENSE`) |
+
+Sim Study ships no NOTICE file at that tag. Each ported file opens with a comment naming the
+source repository, tag, commit and file, and saying that it was modified.
+
+### Lines ported
+
+Line numbers are those of `ui.js` at the commit above.
+
+| Lines in `ui.js` | What they do | Where it is now |
+|---|---|---|
+| 28-37 | Grid size, the ring of twelve site slots, the seven campus buildings | `city.js`: `GRID`, `RING`, `CAMPUS` |
+| 40-58 | Site slots for any number of sites, roads, seeded trees | `city.js`: `layoutCity` |
+| 60-61 | Tile size and the isometric projection | `city.js`: `projection` |
+| 62-83 | `shade`, `poly`, `box`, `label` | `draw.js` |
+| 84-85 | Floors per enrolled participant, site height | `city.js`: `perFloorFor`, `siteHeight` |
+| 86-90 | A van's position on its road | `city.js`: `pathPoint` |
+| 91-100 | Which campus buildings are lit | `city.js`: `campusLit` |
+| 102-136 | Drawing the ground, trees, buildings, sites, vans and labels in depth order | `draw.js`: `paintCity`; `city.js`: `cityScene` |
+| 137 | The end-of-study banner | `draw.js`: end of `paintCity` |
+| 594 | A van from each site that sent data on each daily cut | `index.js`: `vansFor` and the van list; `city.js`: `sendersByDay` |
+| 600-606 | The animation frame loop (at most four cuts a frame) | `index.js`: `frame`, `VAN_DAYS` |
+| 648-656 | The click hit test (a site within reach, else a department building) | `city.js`: `hitTest`; `index.js`: the click listener |
+
+Nothing else from Sim Study is in this repository: no pictures, no vendor files, no other code
+or text.
+
+### What was changed
+
+- **Structure.** The city's module-level state (`SPOT`, `roads`, `trees`, `TW`, `ox`, `oy`, the
+  2D context) became arguments and return values of pure functions, so layout, projection, lit
+  buildings and the hit test run without a browser and are tested. Drawing helpers take the
+  context and projection as arguments.
+- **Stage.** The city draws on the shared 960 x 600 stage (`core/stage.js`) instead of a canvas
+  sized to its container. The projection is Sim Study's formula applied to 960 x 600.
+- **Data.** The day's picture comes from the seekable replay (`core/replay.js`):
+  - a site is active when it is open on that day; a site past its close day shows as an empty
+    lot labelled "closed day N" (Sim Study had no closing sites);
+  - site height comes from the replay's enrollment per site. Sim Study divided by a planned
+    target; the study object has none, so the target is the number of participants who enroll
+    in the whole study. As in Sim Study there is no cap on floors, so a site that enrolls far
+    more than its share can rise past the top of the stage;
+  - site labels use the site id where Sim Study used a site number.
+- **Lit buildings.** Sim Study's `campusOn` read its own phases and counters. Here the phase is the
+  replay's (start-up, enrolling, treatment, follow-up, closed):
+  - "running" is enrolling, treatment or follow-up (Sim Study: enrolling, treatment, cleaning);
+  - Data cleaning lights while running when the study has data cleaning at all (any event of
+    type `data_entry`, `data_query` or `data_change`, or a `QUERY`, `DATAENT` or `DATACHG`
+    table), as Sim Study does for a built study;
+  - Monitoring lights while running once a study snapshot has been taken;
+  - Safety lights while running once an adverse event exists;
+  - Statistics and Regulatory light when the study is closed (Sim Study lit Statistics from
+    analysis and Regulatory at reporting, and never lit Regulatory for a built study; here it
+    lights at close, as in Sim Study's made-up trial).
+- **Departments.** The seven buildings keep their places, sizes and colors. The head-office
+  building's label is spelled out as "Headquarters". Each building has a department id that is
+  sent with `select`; `study.departments` may rename them.
+- **Roofs and signs.** Site roofs stay a neutral grey: the study object has no site risk flags, so
+  Sim Study's green, amber and red roofs and its "!" sign are not drawn. Monitor vans and the
+  "monitor on the way" sign are left out: the study object has no monitoring-visit events.
+- **Vans.** As in Sim Study, a van leaves each site that sent data on a day: here, each site with
+  an event on that day (rows belong to events, so this covers every site with rows). When the
+  host moves the day forward, vans go for each day passed; a long jump sends only the last four
+  days' vans, as Sim Study ran at most four daily cuts per frame. At most 40 vans at once. The
+  stagger is fixed (`(i * 53) % 200` ms) instead of random, so runs repeat. No vans with reduced
+  motion, as in Sim Study. Going back in time clears the vans.
+- **Animation.** Sim Study redrew every frame forever. Here frames run while vans move or the hub
+  is lit, and a frame repaints only when a van moved or the hub's light turned. The light blinks
+  as in Sim Study (on for half of each second), with or without reduced motion; with no animation
+  frames at all it stays on. `destroy()` cancels any waiting frame.
+- **Banner.** Sim Study's end-of-study banner (same band, colors, font and place) shows when the
+  replay's phase is `closed`. Its default text is Sim Study's "READY TO SUBMIT"; `options.banner`
+  changes it (Sim Study's built mode said "LOCKED AND ANALYZED") or turns it off.
+- **Selection.** A click selects a site or a department and sends `select` with `{ kind, id }`
+  instead of switching Sim Study's tabs; `follow(participantId)` outlines that participant's site.
+  As in Sim Study, a department click leaves a picked site outlined, and a click on empty ground
+  clears the pick. A lot's label keeps its grey whether picked or not.
+- **Keyboard row (an addition).** A row of buttons, one per site and per department, offers the
+  same choices to keyboard and screen-reader users. It is hidden at rest; while one of its
+  buttons has focus it shows over the bottom of the city, covering part of the picture.
+- **Left out.** The open-query count on the Data cleaning label, and everything in `ui.js` outside
+  the city (study chooser, scenarios, training, charts, panels, ticker, storage, network calls).
