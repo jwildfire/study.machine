@@ -12,7 +12,7 @@
  */
 
 import { PALETTE, statusColor, tableColor, laneColor, UI_COLORS } from '../../core/palette.js';
-import { MAP, RING, STATIONS, YARDS, CROWD, QUERY_LOOP, TERMINI, yardBox, platformLevel } from './world.js';
+import { MAP, RING, STATIONS, YARDS, CROWD, QUERY_LOOP, TERMINI, LAB_JUNCTION, yardBox, platformLevel } from './world.js';
 
 /**
  * The scenery's colors: paper, grid, depot, conveyor, boxes, ink and lamps.
@@ -168,6 +168,20 @@ function box(c, x, y, w, h) {
   R(c, x, y + h - 1, w, 1, SCENERY.boxFloor);
 }
 
+/** The yards and termini: dark boxes, the termini with their buffers. */
+function paintBoxes(g, world) {
+  for (const key of Object.keys(YARDS)) {
+    const b = yardBox(key);
+    box(g, b.x, b.y, b.w, b.h);
+  }
+  for (const t of world.termini) {
+    box(g, t.x, t.y, t.w, t.h);
+    R(g, t.x - 1, MAP.termTop, t.w + 2, 2, SCENERY.ink);
+    R(g, t.x - 1, MAP.termTop - 2, 2, 2, SCENERY.buffer);
+    R(g, t.x + t.w - 1, MAP.termTop - 2, 2, 2, SCENERY.buffer);
+  }
+}
+
 /**
  * The lines of the map, as polylines with the palette lane whose color they
  * take: the trunk, the screen-failure spur, the visit line and loop, the lab
@@ -189,7 +203,7 @@ export function mapLines(palette = PALETTE) {
       w: 2,
     },
     { pts: [[st('enrollment').x, TY], [st('treatment_end').x, TY]], color: lc('visit'), w: 3 },
-    { pts: [[RING.x + 16, RING.y - 14], [st('lab_panel').x, st('lab_panel').y]], color: lc('lab_panel'), w: 3 },
+    { pts: [LAB_JUNCTION.slice(), [st('lab_panel').x, st('lab_panel').y]], color: lc('lab_panel'), w: 3 },
     { pts: [[st('adverse_event').x, TY], [st('adverse_event').x, MAP.branch]], color: lc('adverse_event'), w: 3 },
     { pts: [[st('adverse_event').x, MAP.branch], [st('conmed').x, MAP.branch]], color: lc('conmed'), w: 2 },
     { pts: [[st('deviation').x, TY], [st('deviation').x, MAP.branch]], color: lc('deviation'), w: 3 },
@@ -203,8 +217,8 @@ export function mapLines(palette = PALETTE) {
 
 /**
  * Draw everything that never changes for a study: paper and grid, the
- * depot, yards and termini, drop lines, the conveyor and platform shells,
- * the lines and the stops.
+ * depot, yards and termini, drop lines, the conveyor and platform shells
+ * (with a leader down to each label on the lower row), the lines and the stops.
  *
  * @param {CanvasRenderingContext2D} g
  * @param {object} world  From `buildWorld`.
@@ -223,17 +237,7 @@ export function paintStatic(g, world, palette = PALETTE) {
   R(g, 0, MAP.depotTop, W, 1, SCENERY.depotEdge);
   for (let x = 0; x < W; x += 6) P1(g, x, H - 3, SCENERY.depotDots);
 
-  // yards and termini
-  for (const key of Object.keys(YARDS)) {
-    const b = yardBox(key);
-    box(g, b.x, b.y, b.w, b.h);
-  }
-  for (const t of world.termini) {
-    box(g, t.x, t.y, t.w, t.h);
-    R(g, t.x - 1, MAP.termTop, t.w + 2, 2, SCENERY.ink);
-    R(g, t.x - 1, MAP.termTop - 2, 2, 2, SCENERY.buffer);
-    R(g, t.x + t.w - 1, MAP.termTop - 2, 2, 2, SCENERY.buffer);
-  }
+  paintBoxes(g, world);
 
   // ticket drops: grey dotted lines from each writing station down to the conveyor
   const drops = new Set();
@@ -258,6 +262,8 @@ export function paintStatic(g, world, palette = PALETTE) {
     R(g, p.x, top, p.w, bottom - top, SCENERY.box);
     R(g, p.x - 1, top - 1, p.w + 2, 1, SCENERY.white);
     R(g, p.x - 2, bottom + 1, p.w + 4, 2, SCENERY.drop);
+    // a label on the lower row hangs from its platform by a thin leader
+    if (p.row === 1) R(g, p.cx, bottom + 3, 1, 12, SCENERY.drop);
   }
 
   // the lines, each with an ink edge
@@ -291,6 +297,8 @@ export function paintStatic(g, world, palette = PALETTE) {
  * @param {?{stops: string[], lines: number[][][], visits: number}} [frame.route]  Their lit route.
  * @param {Record<string, number>} [frame.stationFlash]
  * @param {number} [frame.depotFlash]
+ * @param {Record<string, number>} [frame.pitFlash]  Per table: a landing sparkle, while above 0.
+ * @param {number} [frame.siteFlash]      A bar under the lamps, while above 0.
  * @param {?{x: number, y: number, w: number, h: number}} [frame.hover]  An outline round what the pointer is on.
  * @param {object} [palette=PALETTE]
  * @returns {void}
@@ -301,9 +309,14 @@ export function paintDynamic(g, world, frame, palette = PALETTE) {
   const fol = frame.follow || null;
   const stationFlash = frame.stationFlash || {};
   const inFlight = frame.inFlight || {};
+  const pitFlash = frame.pitFlash || {};
 
-  // while someone is followed, the map fades so their route stands out
-  if (fol) R(g, 0, 0, MAP.width, MAP.depotTop, SCENERY.wash);
+  // while someone is followed, the lines fade so their route stands out; the
+  // yards and termini stay dark, so the other dots, dimmed below, still read
+  if (fol) {
+    R(g, 0, 0, MAP.width, MAP.depotTop, SCENERY.wash);
+    paintBoxes(g, world);
+  }
 
   // site lamps: green and full while open, red with a dark center otherwise
   world.lamps.forEach((l, i) => {
@@ -313,6 +326,13 @@ export function paintDynamic(g, world, frame, palette = PALETTE) {
     if (open && l.size >= 3) P1(g, l.x, l.y, SCENERY.shine);
     if (!open && l.size >= 3) R(g, l.x + 1, l.y + 1, l.size - 2, l.size - 2, SCENERY.ink);
   });
+  // a bar under the lamps for a moment when a site opens
+  if (frame.siteFlash > 0 && world.lamps.length > 0) {
+    const x0 = Math.min(...world.lamps.map((l) => l.x)) - 1;
+    const x1 = Math.max(...world.lamps.map((l) => l.x + l.size)) + 1;
+    const y = Math.max(...world.lamps.map((l) => l.y + l.size)) + 2;
+    R(g, x0, y, x1 - x0, 1, focus);
+  }
 
   // the crowd not yet screened, as a pile beside the study stop
   const shown = Math.min(scene.crowd, CROWD.cols * CROWD.rows);
@@ -338,6 +358,9 @@ export function paintDynamic(g, world, frame, palette = PALETTE) {
       R(g, geo.x + 1, bottom - lv, geo.w - 2, lv, tableColor(pl.table, palette));
       for (let y = bottom - 2; y > bottom - lv; y -= 3) R(g, geo.x + 1, y, geo.w - 2, 1, SCENERY.stripe);
       R(g, geo.x + 1, bottom - lv, geo.w - 2, 1, SCENERY.shine);
+      // a sparkle runs along the top for a moment as a ticket lands
+      const pf = pitFlash[pl.table] || 0;
+      if (pf > 0) P1(g, geo.x + 3 + (Math.floor(pf * 30) % Math.max(1, geo.w - 6)), bottom - lv - 1, SCENERY.white);
     }
     if (pl.snap != null) {
       const sy = bottom - 1 - platformLevel(pl.snap, world.maxTotal);

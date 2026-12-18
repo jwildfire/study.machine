@@ -1023,3 +1023,170 @@ test('tickets and rides speed up with the pace the host steps at', () => {
   };
   assert.ok(frames(30) < frames(0), 'a quick pace lands the last day sooner');
 });
+
+// --- mended after review -----------------------------------------------------------------
+
+/** How many fillRect calls of a size were made in a color, from a recording context's log. */
+function rectsIn(log, color, w, h) {
+  let n = 0;
+  let cur = null;
+  for (const c of log) {
+    if (c[0] === 'set' && c[1] === 'fillStyle') cur = c[2];
+    if (c[0] === 'fillRect' && cur === color && c[3] === w && c[4] === h) n += 1;
+  }
+  return n;
+}
+
+/** True when a one-pixel fillRect at x, y was made in a color. */
+function pixelIn(log, color, x, y) {
+  let cur = null;
+  for (const c of log) {
+    if (c[0] === 'set' && c[1] === 'fillStyle') cur = c[2];
+    if (c[0] === 'fillRect' && cur === color && c[1] === x && c[2] === y && c[3] === 1 && c[4] === 1) return true;
+  }
+  return false;
+}
+
+test('the followed participant\'s tickets never use up the room of everyone else\'s', () => {
+  const day = rowsEntering(datasimWorld, 139);
+  const someone = day.find((e) => e.participant).participant;
+  const others = day.filter((e) => e.participant !== someone).length;
+  assert.ok(others > MAX_TICKETS);
+  // 40 of theirs already on their way, nobody else's: everyone else still gets the full 140
+  const sent = ticketsToSend(day, MAX_MINE_TICKETS, someone, { mine: MAX_MINE_TICKETS });
+  assert.equal(sent.filter((t) => !t.mine).length, MAX_TICKETS);
+  assert.equal(sent.filter((t) => t.mine).length, 0, 'their own cap is full');
+  // 140 others and 40 of theirs: the 180 in all is never passed
+  assert.equal(ticketsToSend(day, MAX_TICKETS + MAX_MINE_TICKETS, someone, { mine: MAX_MINE_TICKETS }).length, 0);
+  // 100 others and 40 of theirs: 40 more others
+  assert.equal(ticketsToSend(day, 100 + MAX_MINE_TICKETS, someone, { mine: MAX_MINE_TICKETS }).length, 40);
+});
+
+test('a ticket is framed only while its participant is followed', () => {
+  const p = 'S0001';
+  const day = datasimWorld.rowsByDay.findIndex((rows) => rows.filter((r) => r.participant === p).length > 2);
+  const m = mounted(datasim, { reducedMotion: false });
+  m.handle.follow(p);
+  m.handle.setDay(day - 1);
+  m.handle.setDay(day);
+  const log = ctxLog(m.host);
+  m.advance(16);
+  log.length = 0;
+  for (let i = 0; i < 6; i++) m.advance(100);
+  assert.ok(rectsIn(log, UI_COLORS.focus, 7, 5) > 0, `${p}'s tickets are framed on day ${day}`);
+  log.length = 0;
+  m.handle.follow(null);
+  m.advance(16);
+  assert.ok(m.pending.size > 0, 'tickets still on their way');
+  assert.equal(rectsIn(log, UI_COLORS.focus, 7, 5), 0, 'no frame once nobody is followed');
+  log.length = 0;
+  const other = datasim.participants.find((x) => x.id !== p).id;
+  m.handle.follow(other);
+  m.advance(16);
+  assert.equal(rectsIn(log, UI_COLORS.focus, 7, 5), 0, 'nor while someone else is followed');
+  m.handle.destroy();
+});
+
+test('a row dated before the study starts counts from day 0, as the replay counts it', () => {
+  const s = tinyStudy();
+  s.tables.LB.dayColumn = 'lb_dt';
+  const date = s.tables.LB.columns.indexOf('lb_dt');
+  s.tables.LB.rows[0][date] = '2026-11-30';
+  // a valid study has no such row (the replay refuses it), so the world is built directly
+  assert.throws(() => createReplay(s), /lb_dt must be a date within the study/);
+  const w = buildWorld(s);
+  assert.deepEqual(rowsEntering(w, 0).filter((e) => e.table === 'LB').map((e) => e.row), [0]);
+  assert.equal(w.tableRows.get('LB').days.length, s.tables.LB.rows.length, 'every row is tracked');
+  assert.equal(latestRow(w, 'LB', 0).values[date], '2026-11-30');
+  assert.equal(rowsOf(w, 'LB', 'P001', 0), 1);
+});
+
+test('a platform card counts the rows that have landed, as its plate does, while tickets are on their way', () => {
+  const state = datasimReplay.at(139);
+  const scene = sceneAt(datasimWorld, state);
+  const hit = { kind: 'platform', id: 'Raw_LB' };
+  const rows = (model) => model.lines.find(([k]) => k === 'rows')[1];
+  const n = state.counts.Raw_LB;
+  assert.equal(rows(cardModel(datasimWorld, state, scene, hit, { inFlight: { Raw_LB: 3 } })), `${n - 3} by ${state.date} (3 arriving), ${state.totals.Raw_LB} in the study`);
+  assert.equal(rows(cardModel(datasimWorld, state, scene, hit, { inFlight: { Raw_LB: 0 } })), `${n} by ${state.date}, ${state.totals.Raw_LB} in the study`);
+  // in the mounted view, the card and the plate agree on every frame
+  const m = mounted(datasim, { reducedMotion: false });
+  m.handle.setDay(138);
+  m.handle.setDay(139);
+  const pl = datasimWorld.platformByTable.get('Raw_LB');
+  m.move(pl.cx, MAP.platformTop + 20);
+  const plate = m.host.byClass('sm-subway-plate-platform').find((b) => b.getAttribute('aria-label').startsWith('Table Raw_LB:'));
+  const plateCount = () => plate.byClass('sm-subway-plate-count')[0].textContent;
+  const cardCount = () => /rows: (\d+) by/.exec(card(m.host).textContent)[1];
+  assert.ok(Number(plateCount()) < n, 'rows still on their way');
+  for (let i = 0; i < 400 && m.pending.size > 0; i++) {
+    assert.equal(cardCount(), plateCount(), `frame ${i}`);
+    m.advance(20);
+  }
+  assert.equal(cardCount(), String(n));
+  assert.doesNotMatch(card(m.host).textContent, /arriving/);
+  m.handle.destroy();
+});
+
+test('a dot reaching a marked point of its route makes that station pulse', () => {
+  const a = { x: 0, y: 0, route: [{ x: 4, y: 0 }, { x: 8, y: 0, flash: 'screening' }, { x: 8, y: 4 }] };
+  const got = [];
+  ride(a, 6, (k) => got.push(k));
+  assert.deepEqual(got, []);
+  ride(a, 2, (k) => got.push(k));
+  assert.deepEqual(got, ['screening']);
+  ride(a, 10, (k) => got.push(k));
+  assert.deepEqual(got, ['screening'], 'once');
+  assert.equal(ride({ x: 0, y: 0, route: [{ x: 1, y: 0, flash: 'x' }] }, 5), false, 'no callback needed');
+});
+
+test('a station a dot rides to pulses when the dot arrives, not when the day steps', () => {
+  // a participant screened on a quiet day rides from the site stop to the screening stop: about 0.8 s
+  const p = datasim.participants.find((x) => x.screenDay > 100 && datasim.participants.filter((y) => y.screenDay === x.screenDay).length === 1);
+  const m = mounted(datasim, { reducedMotion: false });
+  m.handle.setDay(p.screenDay - 1);
+  m.handle.setDay(p.screenDay);
+  const log = ctxLog(m.host);
+  const screening = STATIONS.find((s) => s.key === 'screening');
+  const seen = [];
+  for (let i = 1; i <= 200 && m.pending.size > 0; i++) {
+    log.length = 0;
+    m.advance(20);
+    if (pixelIn(log, UI_COLORS.focus, screening.x + 7, screening.y)) seen.push(i * 20);
+  }
+  // a step-time pulse is over by 350 ms; the new dot reaches the stop after about 780 ms
+  assert.ok(seen.some((t) => t >= 600), `the stop pulsed when the new dot got there (${seen.join(', ')} ms)`);
+  m.handle.destroy();
+});
+
+test('platform labels stand in one row when they all fit, and the lower row hangs from its platforms', () => {
+  const fx = buildWorld(tinyStudy());
+  assert.ok(fx.platforms.every((p) => p.row === 0), 'the fixture\'s six fit in one row');
+  assert.deepEqual(datasimWorld.platforms.map((p) => p.row), datasimWorld.platforms.map((_, i) => i % 2), 'datasim\'s 23 alternate');
+  // the leader: a 1 x 12 line under each lower-row platform, in the static layer
+  const env = makeDoc();
+  const host = env.doc.createElement('div');
+  const handle = subway.mount(host, datasim, { reducedMotion: true });
+  const bg = env.canvases.find((c) => c !== stageCanvas(host));
+  const log = bg.getContext('2d').log;
+  for (const p of datasimWorld.platforms) {
+    const leader = log.some((c) => c[0] === 'fillRect' && c[1] === p.cx && c[2] === MAP.platformBottom + 3 && c[3] === 1 && c[4] === 12);
+    assert.equal(leader, p.row === 1, p.table);
+  }
+  handle.destroy();
+});
+
+test('plates near the screen-failure split and on the data line stand clear of each other and of the lines', () => {
+  const at = (k) => STATIONS.find((s) => s.key === k);
+  const span = (s) => {
+    const w = s.name.length * 2.7 + 4;
+    const [x, , a] = s.label;
+    return a === 'l' ? [x, x + w] : a === 'r' ? [x - w, x] : [x - w / 2, x + w / 2];
+  };
+  const [e0, e1] = span(at('enrollment'));
+  assert.ok(e0 > at('enrollment').x + 1, 'the enrollment plate starts right of the spur and its ink edge');
+  assert.ok(e1 < at('adverse_event').x - 2, 'and ends left of the adverse event line and its ink edge');
+  assert.ok(span(at('screening'))[1] < e0, 'clear of the screening plate');
+  const data = ['data_entry', 'data_change', 'data_query'].map((k) => span(at(k)));
+  for (let i = 1; i < data.length; i++) assert.ok(data[i - 1][1] + 1 <= data[i][0], `data plates ${i - 1} and ${i} do not touch`);
+});

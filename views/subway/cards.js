@@ -22,7 +22,7 @@ const ROW_COLUMNS = 12;
  * @type {Readonly<Record<string, string>>}
  */
 export const STATION_TEXT = Object.freeze({
-  study: 'The start of the line. The grey pile beside it is everyone not yet screened.',
+  study: 'The start of the line. The grey pile beside it stands for those not yet screened.',
   site: 'Participants board here on the day they are screened. Each lamp below is a site: red until it opens, green while it is open.',
   participant: "A participant's first stop: their participant record is written here.",
   screening: 'Screening: eligibility checks, baseline records and screening visits, before the enrollment decision.',
@@ -73,6 +73,8 @@ function list(values) {
  * @param {object} [options]
  * @param {object} [options.palette]     For status names.
  * @param {?string} [options.follow]     The participant followed, if any.
+ * @param {Record<string, number>} [options.inFlight]  Tickets still on their way, per table: a
+ *   platform card then counts the rows that have landed, as the platform's plate does.
  * @returns {?CardModel}  Null for a hit the card does not know.
  */
 export function cardModel(world, state, scene, hit, options = {}) {
@@ -140,7 +142,10 @@ export function cardModel(world, state, scene, hit, options = {}) {
       if (!t) return null;
       title = hit.id;
       tag = 'raw table';
-      lines.push(['rows', `${state.counts[hit.id] || 0} by ${state.date}, ${state.totals[hit.id] || 0} in the study`]);
+      const arriving = (options.inFlight && options.inFlight[hit.id]) || 0;
+      const landed = Math.max(0, (state.counts[hit.id] || 0) - arriving);
+      const onWay = arriving > 0 ? ` (${arriving} arriving)` : '';
+      lines.push(['rows', `${landed} by ${state.date}${onWay}, ${state.totals[hit.id] || 0} in the study`]);
       if (follow != null) lines.push(['', `${rowsOf(world, hit.id, follow, day)} of them belong to ${follow}, the participant followed.`]);
       const writers = Array.from(world.stations.values())
         .filter((s) => s.tables.has(hit.id))

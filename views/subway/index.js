@@ -41,6 +41,7 @@ import {
   dayStops,
   routeLines,
   platformLevel,
+  LAB_JUNCTION,
 } from './world.js';
 import { paintStatic, paintDynamic, terminusName } from './draw.js';
 import { cardModel, cardNodes } from './cards.js';
@@ -86,6 +87,21 @@ export const MAX_STEP_DAYS = 3;
 
 /** A dot with more than this many pixels still to ride speeds up to catch up. */
 const CATCH_UP = 240;
+
+/** Which point of a lap passes nearest the lab line's junction with the loop. */
+const LAB_PASS = (() => {
+  const [jx, jy] = LAB_JUNCTION;
+  let best = 0;
+  let bestD = Infinity;
+  lapPoints().forEach(([x, y], i) => {
+    const d = Math.abs(x - jx) + Math.abs(y - jy);
+    if (d < bestD) {
+      bestD = d;
+      best = i;
+    }
+  });
+  return best;
+})();
 
 /**
  * How much faster tickets and dots move when the host steps through days
@@ -165,27 +181,32 @@ export function ticketsToSend(entries, already, followId, options = {}) {
   const max = options.max ?? MAX_TICKETS;
   const maxMine = options.maxMine ?? MAX_MINE_TICKETS;
   const out = [];
-  let n = already;
   let m = options.mine ?? 0;
+  // the followed participant's tickets have their own cap, so they never use up everyone else's room
+  let n = Math.max(0, already - m);
   for (const entry of fairOrder(entries, options.turn ?? 0)) {
     const mine = followId != null && entry.participant === followId;
     if (mine ? m >= maxMine : n >= max) continue;
     out.push({ entry, mine });
-    n += 1;
     if (mine) m += 1;
+    else n += 1;
   }
   return out;
 }
 
 /**
  * Move a dot one frame along its route, as the sketch's riders did: along x
- * first, then y. Returns true while it still has somewhere to go.
+ * first, then y. A route point may carry `flash`, a station key: when the
+ * dot reaches that point, `onArrive` is called with it, so the station pulses
+ * as the dot gets there, as the sketch's did. Returns true while it still has
+ * somewhere to go.
  *
- * @param {{x: number, y: number, route: Array<{x: number, y: number}>}} a
+ * @param {{x: number, y: number, route: Array<{x: number, y: number, flash?: string}>}} a
  * @param {number} step  Pixels to move this frame.
+ * @param {(station: string) => void} [onArrive]  Called for each marked point the dot reaches.
  * @returns {boolean}
  */
-export function ride(a, step) {
+export function ride(a, step, onArrive) {
   let left = step;
   while (a.route.length > 0 && left > 0) {
     const tg = a.route[0];
@@ -200,7 +221,10 @@ export function ride(a, step) {
       a.y = m === Math.abs(dy) ? tg.y : a.y + Math.sign(dy) * m;
       left -= m;
     }
-    if (a.x === tg.x && a.y === tg.y) a.route.shift();
+    if (a.x === tg.x && a.y === tg.y) {
+      a.route.shift();
+      if (tg.flash && onArrive) onArrive(tg.flash);
+    }
   }
   return a.route.length > 0;
 }
@@ -353,12 +377,14 @@ export function mount(el, study, options = {}) {
   let destroyed = false;
   let frameId = null;
   let lastT = null;
-  /** @type {Map<string, {x: number, y: number, route: Array<{x: number, y: number}>, loc: object}>} */
+  /** @type {Map<string, {id: string, x: number, y: number, route: Array<{x: number, y: number, flash?: string}>, loc: object}>} */
   let actors = new Map();
   let tickets = [];
   let inFlight = {};
   let stationFlash = {};
   let depotFlash = 0;
+  let pitFlash = {}; // per table: a sparkle along the stack's top as a ticket lands
+  let siteFlash = 0; // a bar under the lamps when a site opens
   let hoverBox = null;
   let shown = null; // the hit whose card is showing
   let pinned = null; // the hit whose card is pinned
@@ -368,11 +394,13 @@ export function mount(el, study, options = {}) {
   let lastStepT = null;
 
   function placeAtRest() {
-    actors = new Map(scene.people.map((p) => [p.id, { x: p.x, y: p.y, route: [], loc: locOf(p) }]));
+    actors = new Map(scene.people.map((p) => [p.id, { id: p.id, x: p.x, y: p.y, route: [], loc: locOf(p) }]));
     tickets = [];
     inFlight = {};
     stationFlash = {};
     depotFlash = 0;
+    pitFlash = {};
+    siteFlash = 0;
   }
 
   function peopleNow() {
@@ -393,14 +421,38 @@ export function mount(el, study, options = {}) {
     for (const t of tickets) {
       if (t.d < 0) continue;
       const [x, y] = pointAt(t.path, t.d);
-      moving.push({ x: Math.round(x), y: Math.round(y), table: t.entry.table, mine: t.mine });
+      // whose ticket it is is read now, so a change of follow shows at once
+      moving.push({ x: Math.round(x), y: Math.round(y), table: t.entry.table, mine: isMine(t) });
     }
     paintDynamic(
       ctx,
       world,
-      { scene, people: peopleNow(), tickets: moving, inFlight, follow: followId, route, stationFlash, depotFlash, hover: hoverBox },
+      {
+        scene,
+        people: peopleNow(),
+        tickets: moving,
+        inFlight,
+        follow: followId,
+        route,
+        stationFlash,
+        depotFlash,
+        pitFlash,
+        siteFlash,
+        hover: hoverBox,
+      },
       palette,
     );
+  }
+
+  /** True when a ticket carries a row of the participant followed now. */
+  function isMine(t) {
+    return followId !== null && t.entry.participant === followId;
+  }
+
+  /** Rows on a table's platform that have landed: the day's count minus tickets still on their way. */
+  function landedOn(table) {
+    const pl = scene.platforms.find((x) => x.table === table);
+    return Math.max(0, (pl ? pl.count : 0) - (inFlight[table] || 0));
   }
 
   /** Platform labels count the rows that have landed: the day's rows minus tickets still on their way. */
@@ -458,7 +510,7 @@ export function mount(el, study, options = {}) {
     return r ? { x: r.x, y: r.y, w: r.w, h: r.h } : null;
   }
   function showCard(hit, spot, isPinned) {
-    const model = cardModel(world, state, scene, hit, { palette, follow: followId });
+    const model = cardModel(world, state, scene, hit, { palette, follow: followId, inFlight });
     if (!model) {
       hideCard();
       return;
@@ -568,10 +620,16 @@ export function mount(el, study, options = {}) {
 
   // --- motion
   function busy() {
-    if (tickets.length > 0 || depotFlash > 0) return true;
+    if (tickets.length > 0 || depotFlash > 0 || siteFlash > 0) return true;
     for (const a of actors.values()) if (a.route.length > 0) return true;
     for (const k in stationFlash) if (stationFlash[k] > 0) return true;
+    for (const k in pitFlash) if (pitFlash[k] > 0) return true;
     return false;
+  }
+
+  /** A station pulses: longer for the participant followed. */
+  function pulse(k, theirs) {
+    stationFlash[k] = Math.max(stationFlash[k] || 0, theirs ? 1.4 : 0.35);
   }
   function stopFrames() {
     if (frameId !== null) caf(frameId);
@@ -596,33 +654,57 @@ export function mount(el, study, options = {}) {
       stepsSinceFrame = 0;
     }
     const fast = paceFactor(pace);
+    // flashes fade first, so one started this frame shows on this frame
+    for (const k in stationFlash) stationFlash[k] = Math.max(0, stationFlash[k] - dt);
+    for (const k in pitFlash) pitFlash[k] = Math.max(0, pitFlash[k] - dt);
+    depotFlash = Math.max(0, depotFlash - dt);
+    siteFlash = Math.max(0, siteFlash - dt);
     const keep = [];
-    let landed = false;
+    const landed = new Set();
     for (const tk of tickets) {
       tk.d += TICKET_SPEED * fast * dt;
+      if (!tk.turned && tk.d >= tk.turn) {
+        // it turns down onto the platform: aim at the stack as it stands now, as the sketch did
+        tk.turned = true;
+        tk.path = ticketPath(world, tk.entry, surfaceOf(tk.entry.table));
+      }
       if (tk.d >= tk.path.len) {
         const tb = tk.entry.table;
         inFlight[tb] = Math.max(0, (inFlight[tb] || 0) - 1);
-        landed = true;
+        pitFlash[tb] = 0.25;
+        landed.add(tb);
       } else keep.push(tk);
     }
     tickets = keep;
-    if (landed) describePlatforms();
+    if (landed.size > 0) {
+      describePlatforms();
+      // an open platform card counts the same rows as its plate
+      if (shown && shown.kind === 'platform' && landed.has(shown.id)) showCard(shown, cardSpot, Boolean(pinned));
+    }
     for (const a of actors.values()) {
       if (a.route.length === 0) continue;
       const left = routeLength(a);
-      ride(a, RIDE_SPEED * fast * dt * Math.max(1, left / CATCH_UP));
+      ride(a, RIDE_SPEED * fast * dt * Math.max(1, left / CATCH_UP), (k) => pulse(k, a.id === followId));
     }
-    for (const k in stationFlash) stationFlash[k] = Math.max(0, stationFlash[k] - dt);
-    depotFlash = Math.max(0, depotFlash - dt);
     paint();
     if (busy()) frameId = raf(frame);
     else lastT = null;
   }
 
-  /** Add the points of a path to a dot's route. */
-  function go(a, pts) {
-    for (const [x, y] of pts) a.route.push({ x, y });
+  /** Add the points of a path to a dot's route; `flash` marks its last point with the station reached there. */
+  function go(a, pts, flash) {
+    pts.forEach(([x, y], i) => a.route.push(flash && i === pts.length - 1 ? { x, y, flash } : { x, y }));
+  }
+
+  /** A lap of the loop, with the lab stop pulsing as the dot passes the lab line, as in the sketch. */
+  function goLap(a) {
+    const pts = lapPoints();
+    pts.forEach(([x, y], i) => a.route.push(i === LAB_PASS ? { x, y, flash: 'lab_panel' } : { x, y }));
+  }
+
+  /** The y a ticket lands on: the top of its table's stack as it stands now. */
+  function surfaceOf(table) {
+    return MAP.platformBottom - 1 - platformLevel(landedOn(table), world.maxTotal);
   }
 
   /**
@@ -633,20 +715,23 @@ export function mount(el, study, options = {}) {
   function stepForward(before, now, st, d) {
     const was = new Map(before.people.map((p) => [p.id, p]));
     const next = new Map();
+    // stations a dot rides to today pulse when it gets there, not now
+    const ridden = new Set();
     for (const p of now.people) {
       let a = actors.get(p.id);
       const prev = was.get(p.id);
-      if (!a) a = { x: LOC.site.pos[0], y: LOC.site.pos[1], route: [], loc: LOC.site };
+      if (!a) a = { id: p.id, x: LOC.site.pos[0], y: LOC.site.pos[1], route: [], loc: LOC.site };
       const rest = locOf(p);
       // once in a terminus a dot stays there
       const stops = prev && TERMINI.includes(prev.place) ? [] : dayStops(world, p.id, d);
       for (const k of stops) {
         if (k === 'lap') {
-          go(a, lapPoints());
+          goLap(a);
           continue;
         }
-        go(a, pathBetween(a.loc, LOC[k]));
+        go(a, pathBetween(a.loc, LOC[k]), k);
         a.loc = LOC[k];
+        ridden.add(`${p.id}|${k}`);
       }
       if (stops.length === 0 && a.loc.area && a.loc.area === rest.area) {
         // a shuffle inside its yard or terminus: straight to the new slot
@@ -658,18 +743,22 @@ export function mount(el, study, options = {}) {
       next.set(p.id, a);
     }
     actors = next;
-    const mineNow = tickets.reduce((n, t) => n + (t.mine ? 1 : 0), 0);
+    const mineNow = tickets.reduce((n, t) => n + (isMine(t) ? 1 : 0), 0);
     const send = ticketsToSend(rowsEntering(world, d), tickets.length, followId, { mine: mineNow, turn: d });
-    const surface = new Map(now.platforms.map((pl) => [pl.table, MAP.platformBottom - 1 - platformLevel(pl.count, world.maxTotal)]));
-    send.forEach(({ entry, mine }, i) => {
-      tickets.push({ entry, path: ticketPath(world, entry, surface.get(entry.table)), d: -Math.min(80, i * 5), mine });
+    send.forEach(({ entry }, i) => {
+      // where it lands is worked out again when it turns down onto the platform
+      const path = ticketPath(world, entry, surfaceOf(entry.table));
+      const last = path.segs[path.segs.length - 1];
+      tickets.push({ entry, path, d: -Math.min(80, i * 5), turn: last ? last.d0 : path.len, turned: !last });
       inFlight[entry.table] = (inFlight[entry.table] || 0) + 1;
     });
     for (const e of st.events) {
       const k = world.stationOf.get(e.id);
       if (!k) continue;
-      stationFlash[k] = Math.max(stationFlash[k] || 0, followId !== null && e.participant === followId ? 1.4 : 0.35);
+      if (e.participant != null && ridden.has(`${e.participant}|${k}`)) continue;
+      pulse(k, followId !== null && e.participant === followId);
     }
+    if (before.lamps.some((l, i) => !l.open && now.lamps[i].open)) siteFlash = 1.2;
     if (world.snapshotSet.has(d)) depotFlash = 0.45;
   }
 

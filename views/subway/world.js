@@ -45,6 +45,12 @@ export const MAP = Object.freeze({
 export const RING = Object.freeze({ x: 206, y: 40, r: 22 });
 
 /**
+ * Where the lab line leaves the visit loop, as `[x, y]`.
+ * @type {ReadonlyArray<number>}
+ */
+export const LAB_JUNCTION = Object.freeze([RING.x + 16, RING.y - 14]);
+
+/**
  * The termini, one per final outcome, in drawing order. `ongoing` is the
  * terminus for participants still on study on the study's last day.
  * @type {ReadonlyArray<'screen-failed'|'completed'|'withdrew'|'died'|'ongoing'>}
@@ -93,15 +99,16 @@ export const STATIONS = Object.freeze(
     { key: 'site', name: 'sites', x: 14, y: TY, drop: 22, label: [20, 66, 'l'], mark: 'small' },
     { key: 'participant', name: 'participant', x: 40, y: TY, drop: 40, label: [40, 50, 'c'], mark: 'big' },
     { key: 'screening', name: 'screening', x: 88, y: TY, drop: 88, label: [88, 67, 'c'], mark: 'big' },
-    { key: 'enrollment', name: 'enrollment', x: 124, y: TY, drop: 116, label: [124, 67, 'c'], mark: 'big' },
+    // its plate starts right of the screen-failure spur, so the split it names stays in view
+    { key: 'enrollment', name: 'enrollment', x: 124, y: TY, drop: 116, label: [126, 67, 'l'], mark: 'big' },
     { key: 'visit', name: 'visits', x: 206, y: TY, drop: 206, label: [206, 67, 'c'], mark: 'big' },
     { key: 'lab_panel', name: 'labs', x: 254, y: 14, drop: 282, label: [260, 9, 'l'], mark: 'big' },
     { key: 'adverse_event', name: 'adverse events', x: 160, y: MAP.branch, drop: 160, label: [154, 92, 'r'], mark: 'big' },
     { key: 'conmed', name: 'medications', x: 186, y: MAP.branch, drop: 186, label: [192, 92, 'l'], mark: 'leaf' },
     { key: 'deviation', name: 'deviations', x: 272, y: MAP.branch, drop: 272, label: [278, 92, 'l'], mark: 'big' },
     { key: 'data_entry', name: 'entry', x: 206, y: MAP.data, drop: 206, label: [206, 131, 'c'], mark: 'big' },
-    { key: 'data_change', name: 'changes', x: 229, y: MAP.data, drop: 229, label: [229, 131, 'c'], mark: 'big' },
-    { key: 'data_query', name: 'queries', x: 252, y: MAP.data, drop: 252, label: [252, 131, 'c'], mark: 'big' },
+    { key: 'data_change', name: 'changes', x: 231, y: MAP.data, drop: 231, label: [231, 131, 'c'], mark: 'big' },
+    { key: 'data_query', name: 'queries', x: 256, y: MAP.data, drop: 256, label: [256, 131, 'c'], mark: 'big' },
     { key: 'treatment_end', name: 'treatment end', x: 292, y: TY, drop: 292, label: [292, 50, 'c'], mark: 'big' },
     { key: 'study_end', name: 'study end', x: 324, y: TY, drop: 324, label: [324, 67, 'c'], mark: 'big' },
     { key: 'death', name: 'death', x: 414, y: 71, drop: 430, label: [409, 67, 'r'], mark: 'small' },
@@ -109,7 +116,7 @@ export const STATIONS = Object.freeze(
 );
 
 /** The re-query loop beside the query stop. */
-export const QUERY_LOOP = Object.freeze({ x: 260, y: 121, r: 4 });
+export const QUERY_LOOP = Object.freeze({ x: 264, y: 121, r: 4 });
 
 /**
  * Which station handles each event type. datasim's own names that the
@@ -286,9 +293,22 @@ export function tableOrder(names) {
 }
 
 /**
+ * About how wide a platform plate is, in map pixels, for a label of `chars`
+ * characters: 9 px monospace text at 0.6 em a character on the 2x stage, plus
+ * the plate's padding and border.
+ *
+ * @param {number} chars
+ * @returns {number}
+ */
+export function plateWidth(chars) {
+  return chars * 2.7 + 4;
+}
+
+/**
  * Lay out one platform per table along the bottom of the map: as wide as fit
- * (at most 32 px, with at least 3 px between), centered, labels on two
- * alternating rows.
+ * (at most 32 px, with at least 3 px between), centered. Labels stand in one
+ * row when every one fits within the spacing of the platforms, else on two
+ * alternating rows (`row` 0 or 1).
  *
  * @param {string[]} names  Table names, in the order to draw them.
  * @param {number} [width=480]
@@ -301,9 +321,11 @@ export function layoutPlatforms(names, width = MAP.width) {
   const pitch = Math.min(39, (width - 2 * margin) / n);
   const w = Math.max(3, Math.min(32, Math.floor(pitch) - 3));
   const start = (width - pitch * n) / 2;
+  const labels = names.map(platformLabel);
+  const oneRow = labels.every((l) => plateWidth(l.length) <= pitch - 1);
   return names.map((table, i) => {
     const x = Math.round(start + i * pitch + (pitch - w) / 2);
-    return { table, label: platformLabel(table), x, w, cx: x + Math.floor(w / 2), row: i % 2 };
+    return { table, label: labels[i], x, w, cx: x + Math.floor(w / 2), row: oneRow ? 0 : i % 2 };
   });
 }
 
@@ -499,7 +521,9 @@ export function buildWorld(study) {
         if (Number.isInteger(x)) d = x;
       }
       if (d === undefined) d = eventDay.get(r[col]);
-      if (d === undefined || d < 0 || d > lastDay) return;
+      if (d === undefined || d > lastDay) return;
+      // a row dated before the study starts counts from day 0, as the replay counts it
+      if (d < 0) d = 0;
       order.push({ i, d });
       const e = eventsById.get(r[col]);
       const participant = e && e.participant != null ? e.participant : null;
