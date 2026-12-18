@@ -8,9 +8,15 @@ body {
 }
 
 .home {
-  max-width: 40rem;
+  max-width: 64rem;
   margin: 0 auto;
   padding: 48px 20px;
+}
+
+.home > :not(.gallery) {
+  max-width: 40rem;
+  margin-left: auto;
+  margin-right: auto;
 }
 
 .home h1 {
@@ -44,4 +50,61 @@ a {
 .home-links {
   padding-left: 1.2em;
   color: #8f99a5;
+}
+
+/* The preview gallery: wider than the intro text. */
+.gallery {
+  max-width: 64rem;
+  margin: 32px auto 0;
+}
+
+.gallery h2 {
+  margin: 0 0 8px;
+  font-size: 22px;
+}
+
+.gallery-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 20px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 48rem) {
+  .gallery-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.gallery-grid a {
+  display: block;
+  padding: 8px;
+  border: 1px solid #2c3036;
+  border-radius: 8px;
+  color: #f6f3ea;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.gallery-grid a:hover {
+  border-color: #9fc3e8;
+}
+
+.gallery-grid a:focus-visible {
+  outline: 2px solid #ffe36b;
+  outline-offset: 2px;
+}
+
+.gallery-grid picture {
+  display: block;
+}
+
+.gallery-grid img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin-bottom: 8px;
+  border-radius: 4px;
 }
