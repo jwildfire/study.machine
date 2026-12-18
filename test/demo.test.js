@@ -1,0 +1,150 @@
+// The demo page's data choice, on the stand-in DOM with a stub fetch (no
+// network): what the page says and shows when the datasim study fails to
+// load, loads again, or loads but cannot be shown.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { createFakeDocument } from './helpers/fake-dom.js';
+
+const prebuilt = JSON.parse(readFileSync(fileURLToPath(new URL('../vendor/datasim/0.1.0/prebuilt.json', import.meta.url)), 'utf8'));
+const DEMO_URL = new URL('../demo/demo.js', import.meta.url).href;
+let runs = 0;
+
+/** A canvas context that takes any call. */
+function anyContext() {
+  return new Proxy({}, { get: (t, k) => (k in t ? t[k] : k === 'measureText' ? () => ({ width: 10 }) : () => {}), set: (t, k, v) => ((t[k] = v), true) });
+}
+
+/**
+ * Start the demo on a stand-in page.
+ *
+ * @param {object} opts
+ * @param {Array<'ok'|'fail'>} opts.answers  What each fetch does, in turn.
+ * @param {boolean} [opts.breakFirstCanvas]  Make the first canvas fail, as a view that cannot mount.
+ */
+async function startDemo({ answers, breakFirstCanvas = false }) {
+  const doc = createFakeDocument();
+  const make = doc.createElement.bind(doc);
+  let canvasBroken = breakFirstCanvas;
+  doc.createElement = (tag) => {
+    if (tag === 'canvas' && canvasBroken) {
+      canvasBroken = false;
+      throw new Error('no canvas here');
+    }
+    const el = make(tag);
+    if (tag === 'canvas') {
+      const ctx = anyContext();
+      el.getContext = () => ctx;
+    }
+    return el;
+  };
+  doc.head = make('head');
+  const host = make('main');
+  doc.querySelector = (sel) => (sel === 'main.demo' ? host : null);
+  const fetches = [];
+  let release = [];
+  doc.defaultView = {
+    devicePixelRatio: 1,
+    matchMedia: () => ({ matches: true }),
+    performance: { now: () => 0 },
+    requestAnimationFrame: () => 1,
+    cancelAnimationFrame: () => {},
+    addEventListener() {},
+    removeEventListener() {},
+    // each answer waits until the test lets it through
+    fetch: (url) => {
+      const answer = answers[fetches.length];
+      fetches.push(String(url));
+      return new Promise((resolve) => {
+        release.push(() => resolve(answer === 'ok' ? { ok: true, json: async () => prebuilt } : { ok: false, status: 404 }));
+      });
+    },
+  };
+  const before = globalThis.document;
+  globalThis.document = doc;
+  try {
+    runs += 1;
+    await import(`${DEMO_URL}?run=${runs}`);
+  } finally {
+    globalThis.document = before;
+  }
+  const one = (cls) => host.byClass(cls)[0];
+  const settle = () => new Promise((r) => setTimeout(r, 0));
+  return {
+    doc,
+    fetches,
+    note: () => one('demo-data-note').textContent,
+    picker: () => host.byClass('demo-picker')[0].value,
+    readout: () => one('demo-readout').textContent,
+    playLabel: () => one('demo-play').textContent,
+    async answer() {
+      const go = release;
+      release = [];
+      for (const f of go) f();
+      for (let i = 0; i < 5; i += 1) await settle();
+    },
+    pick(id) {
+      const sel = host.byClass('demo-picker')[0];
+      sel.value = id;
+      sel.dispatch('change');
+    },
+    jump(day) {
+      one('demo-jump-day').value = String(day);
+      one('demo-jump').dispatch('click');
+    },
+    play() {
+      one('demo-play').dispatch('click');
+    },
+  };
+}
+
+test('a failed load shows the fixture; picking datasim again pauses it, and a second failure leaves it where it was', async () => {
+  const page = await startDemo({ answers: ['fail', 'fail'] });
+  assert.equal(page.note(), 'Loading the datasim study...');
+  await page.answer();
+  assert.equal(page.picker(), 'fixture');
+  assert.match(page.note(), /^Could not load the datasim study \(the server answered 404\)\. Showing the made-up fixture instead\./);
+
+  page.jump(50);
+  page.play();
+  assert.equal(page.playLabel(), 'Pause');
+  page.pick('datasim');
+  // the fixture is still on screen, paused, and the note says so
+  assert.equal(page.playLabel(), 'Play');
+  assert.match(page.note(), /The made-up fixture stays, paused, until it arrives\./);
+  assert.match(page.readout(), /^Day 50 of /);
+
+  await page.answer();
+  assert.equal(page.fetches.length, 2);
+  assert.equal(page.picker(), 'fixture');
+  assert.match(page.note(), /^Could not load the datasim study \(the server answered 404\)\. The made-up fixture stays\./);
+  // not sent back to day 0
+  assert.match(page.readout(), /^Day 50 of /);
+  assert.deepEqual(page.doc.forbidden, []);
+});
+
+test('a load that works after a failure shows the datasim study and its note', async () => {
+  const page = await startDemo({ answers: ['fail', 'ok'] });
+  await page.answer();
+  assert.equal(page.picker(), 'fixture');
+  page.pick('datasim');
+  await page.answer();
+  assert.equal(page.picker(), 'datasim');
+  assert.match(page.readout(), /^Day 0 of 365 /);
+  const note = page.note();
+  assert.match(note, /^Simulated by datasim 0\.1\.0 \(seed 1\): 10 sites, 100 participants/);
+  assert.match(note, /Raw_LB keeps 3000 of 16354 rows, from 19 participants, entered through 2024-10-14/);
+  assert.match(note, /Raw_DATACHG keeps 3000 of 11576 rows, from 26 participants, entered through 2024-12-29/);
+  assert.match(note, /earliest participants only/);
+  assert.match(note, /Data cleaning building do not map datasim's table and event names yet/);
+});
+
+test('a view that cannot show the datasim study is reported as that, not as a failed load', async () => {
+  const page = await startDemo({ answers: ['ok'], breakFirstCanvas: true });
+  await page.answer();
+  assert.equal(page.picker(), 'fixture');
+  assert.match(page.note(), /^The datasim study loaded, but the view could not show it \(no canvas here\)\. Showing the made-up fixture instead\./);
+  assert.doesNotMatch(page.note(), /Could not load/);
+  assert.match(page.readout(), /^Day 0 of 120 /);
+});

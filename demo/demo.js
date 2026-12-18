@@ -35,7 +35,10 @@ function datasimNote(study) {
   ];
   const cut = Object.entries(info.tables)
     .filter(([, t]) => t.trimmed)
-    .map(([name, t]) => `${name} keeps ${t.records} of ${t.rowsTotal} rows`);
+    .map(([name, t]) => {
+      const through = t.lastEntered ? `, entered through ${t.lastEntered}` : '';
+      return `${name} keeps ${t.rows} of ${t.rowsTotal} rows, from ${t.participants} participants${through}`;
+    });
   if (cut.length > 0 || info.eventLog.trimmed) {
     const parts = cut.slice();
     if (info.eventLog.trimmed) {
@@ -43,10 +46,19 @@ function datasimNote(study) {
     }
     const limit = info.rowLimit != null ? ` (at most ${info.rowLimit} rows a table)` : '';
     sentences.push(`Trimmed to keep the page light${limit}: ${parts.join('; ')}.`);
+    if (cut.length > 0) {
+      sentences.push(
+        'The kept rows of a trimmed table belong to the earliest participants only, so its tally counts those rows, not the whole study.',
+      );
+    }
   }
   if (info.droppedRowsTotal > 0 || info.droppedEventsTotal > 0) {
     sentences.push(`Left out because they did not fit: ${info.droppedRowsTotal} rows and ${info.droppedEventsTotal} events.`);
   }
+  sentences.push(
+    "Table colors and the city's Data cleaning building do not map datasim's table and event names yet: " +
+      'most tables show in grey and that building stays dark.',
+  );
   return sentences.join(' ');
 }
 
@@ -89,6 +101,7 @@ function start(host) {
   let datasimStudy = null;
   let datasimLoading = null;
   let loadToken = 0;
+  let shown = null; // which data is on screen: 'datasim', 'fixture' or null
 
   function loadDatasim() {
     if (datasimStudy) return Promise.resolve(datasimStudy);
@@ -110,28 +123,48 @@ function start(host) {
     return datasimLoading;
   }
 
+  /** Show the fixture (left as it is when it is already showing) with a note. */
+  function showFixture(note) {
+    if (shown !== 'fixture') useStudy(tinyStudy());
+    shown = 'fixture';
+    dataPicker.value = 'fixture';
+    dataNote.textContent = note;
+  }
+
   function chooseData(id) {
     const token = ++loadToken;
     dataPicker.value = id;
     if (id !== 'datasim') {
-      useStudy(tinyStudy());
-      dataNote.textContent = FIXTURE_NOTE;
+      showFixture(FIXTURE_NOTE);
       return;
     }
-    dataNote.textContent = 'Loading the datasim study...';
-    loadDatasim()
-      .then((s) => {
+    // hold the clock while loading, so what is showing does not run on under the new choice
+    if (playing) togglePlay();
+    dataNote.textContent =
+      shown === 'fixture' ? 'Loading the datasim study... The made-up fixture stays, paused, until it arrives.' : 'Loading the datasim study...';
+    const why = (err) => (err && err.message ? err.message : String(err));
+    loadDatasim().then(
+      (s) => {
         if (token !== loadToken) return;
-        useStudy(s);
+        try {
+          useStudy(s);
+        } catch (err) {
+          // it loaded, but could not be shown: an invalid study leaves the old one up, a view that fails does not
+          const tornDown = study === s;
+          if (tornDown) shown = null;
+          const what = tornDown ? 'the view could not show it' : 'it is not a study the replay accepts';
+          showFixture(`The datasim study loaded, but ${what} (${why(err)}). Showing the made-up fixture instead. ${FIXTURE_NOTE}`);
+          return;
+        }
+        shown = 'datasim';
         dataNote.textContent = datasimNote(s);
-      })
-      .catch((err) => {
+      },
+      (err) => {
         if (token !== loadToken) return;
-        const reason = err && err.message ? err.message : String(err);
-        dataPicker.value = 'fixture';
-        useStudy(tinyStudy());
-        dataNote.textContent = `Could not load the datasim study (${reason}). Showing the made-up fixture instead. ${FIXTURE_NOTE}`;
-      });
+        const instead = shown === 'fixture' ? 'The made-up fixture stays.' : 'Showing the made-up fixture instead.';
+        showFixture(`Could not load the datasim study (${why(err)}). ${instead} ${FIXTURE_NOTE}`);
+      },
+    );
   }
 
   // --- controls ------------------------------------------------------------
@@ -207,6 +240,7 @@ function start(host) {
     if (handle) handle.destroy();
     handle = null;
     if (panel) panel.destroy();
+    panel = null;
     study = next;
     replay = nextReplay;
     day = 0;
@@ -303,7 +337,7 @@ function start(host) {
     if (!replay) return;
     day = replay.clampDay(d);
     if (handle) handle.setDay(day);
-    panel.setDay(day);
+    if (panel) panel.setDay(day);
     slider.value = String(day);
     if (!fromClock) jumpInput.value = String(day);
     const state = replay.at(day);
