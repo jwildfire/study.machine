@@ -1,14 +1,54 @@
 /*
- * The demo host page: a view picker, a 960 x 600 stage that scales to the
- * window, a clock the host owns, and the shared follow panel on the right.
+ * The demo host page: a data picker, a view picker, a 960 x 600 stage that
+ * scales to the window, a clock the host owns, and the shared follow panel on
+ * the right.
  *
- * The data is the hand-written test fixture. It is made up.
+ * The data is simulated: datasim 0.1.0's prebuilt study (seed 1), loaded from
+ * this site's own copy in vendor/ and turned into a study object by the
+ * adapter, or the hand-written test fixture, which is made up.
  */
 
 import { createReplay, mountFollowPanel, createDom, checkView, checkHandle, statusOf, participantById, siteById, eventById } from '../core/index.js';
 import { VIEWS } from '../views/index.js';
 import { tinyStudy } from '../test/fixtures/tiny-study.js';
+import { fromDatasimPrebuilt } from '../adapter/datasim.js';
 import { stepClock } from './clock.js';
+
+/** The vendored datasim study, on this site's own origin. */
+const DATASIM_URL = new URL('../vendor/datasim/0.1.0/prebuilt.json', import.meta.url);
+
+const DATA_CHOICES = [
+  { id: 'datasim', label: 'datasim 0.1.0, seed 1 (100 participants)' },
+  { id: 'fixture', label: 'Made-up fixture (8 participants)' },
+];
+
+const FIXTURE_NOTE = 'Made-up fixture: 3 sites, 8 participants and 120 days, typed in by hand. Nothing in it comes from a real study, site or person.';
+
+const SELECTION_HINT = 'Click a site or a building in the city, or pick a participant below.';
+
+/** A short note on the datasim study: what it is, and what was trimmed or left out. */
+function datasimNote(study) {
+  const info = study.meta.sourceInfo;
+  const sentences = [
+    `Simulated by datasim ${info.version} (seed ${info.seed}): ${study.sites.length} sites, ${study.participants.length} participants, ` +
+      `${study.meta.startDate} to ${info.asOf}. Nothing in it comes from a real study, site or person.`,
+  ];
+  const cut = Object.entries(info.tables)
+    .filter(([, t]) => t.trimmed)
+    .map(([name, t]) => `${name} keeps ${t.records} of ${t.rowsTotal} rows`);
+  if (cut.length > 0 || info.eventLog.trimmed) {
+    const parts = cut.slice();
+    if (info.eventLog.trimmed) {
+      parts.push(`the event log keeps the ${info.eventLog.records} of ${info.eventLog.rowsTotal} events that the kept rows need`);
+    }
+    const limit = info.rowLimit != null ? ` (at most ${info.rowLimit} rows a table)` : '';
+    sentences.push(`Trimmed to keep the page light${limit}: ${parts.join('; ')}.`);
+  }
+  if (info.droppedRowsTotal > 0 || info.droppedEventsTotal > 0) {
+    sentences.push(`Left out because they did not fit: ${info.droppedRowsTotal} rows and ${info.droppedEventsTotal} events.`);
+  }
+  return sentences.join(' ');
+}
 
 const SPEEDS = [
   { days: 1, label: '1 day/s' },
@@ -25,8 +65,9 @@ function start(host) {
   const doc = host.ownerDocument;
   const win = doc.defaultView;
   const { h, clear } = createDom(doc);
-  const study = tinyStudy();
-  const replay = createReplay(study);
+  let study = null;
+  let replay = null;
+  let panel = null;
   const reducedMotion = Boolean(win.matchMedia && win.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
   // each view's stylesheet, linked once
@@ -44,7 +85,62 @@ function start(host) {
   let handle = null;
   let following = null;
 
+  // --- the data ------------------------------------------------------------
+  let datasimStudy = null;
+  let datasimLoading = null;
+  let loadToken = 0;
+
+  function loadDatasim() {
+    if (datasimStudy) return Promise.resolve(datasimStudy);
+    if (!datasimLoading) {
+      datasimLoading = win
+        .fetch(DATASIM_URL, { credentials: 'omit' })
+        .then((res) => {
+          if (!res.ok) throw new Error(`the server answered ${res.status}`);
+          return res.json();
+        })
+        .then((prebuilt) => {
+          datasimStudy = fromDatasimPrebuilt(prebuilt);
+          return datasimStudy;
+        })
+        .finally(() => {
+          datasimLoading = null;
+        });
+    }
+    return datasimLoading;
+  }
+
+  function chooseData(id) {
+    const token = ++loadToken;
+    dataPicker.value = id;
+    if (id !== 'datasim') {
+      useStudy(tinyStudy());
+      dataNote.textContent = FIXTURE_NOTE;
+      return;
+    }
+    dataNote.textContent = 'Loading the datasim study...';
+    loadDatasim()
+      .then((s) => {
+        if (token !== loadToken) return;
+        useStudy(s);
+        dataNote.textContent = datasimNote(s);
+      })
+      .catch((err) => {
+        if (token !== loadToken) return;
+        const reason = err && err.message ? err.message : String(err);
+        dataPicker.value = 'fixture';
+        useStudy(tinyStudy());
+        dataNote.textContent = `Could not load the datasim study (${reason}). Showing the made-up fixture instead. ${FIXTURE_NOTE}`;
+      });
+  }
+
   // --- controls ------------------------------------------------------------
+  const dataPicker = h(
+    'select',
+    { class: 'demo-picker', 'aria-label': 'Data', on: { change: () => chooseData(dataPicker.value) } },
+    DATA_CHOICES.map((c) => h('option', { value: c.id }, c.label)),
+  );
+  const dataNote = h('p', { class: 'demo-data-note', 'aria-live': 'polite' });
   const picker = h(
     'select',
     { class: 'demo-picker', 'aria-label': 'View', on: { change: () => switchView(Number(picker.value)) } },
@@ -58,7 +154,7 @@ function start(host) {
     type: 'range',
     class: 'demo-slider',
     min: '0',
-    max: String(replay.lastDay),
+    max: '0',
     step: '1',
     value: '0',
     'aria-label': 'Day',
@@ -68,7 +164,7 @@ function start(host) {
     type: 'number',
     class: 'demo-jump-day',
     min: '0',
-    max: String(replay.lastDay),
+    max: '0',
     step: '1',
     value: '0',
     'aria-label': 'Day to jump to',
@@ -80,7 +176,7 @@ function start(host) {
   });
   const jumpBtn = h('button', { type: 'button', class: 'demo-jump', on: { click: jump } }, 'Jump');
   const readout = h('p', { class: 'demo-readout', 'aria-live': 'polite' });
-  const selection = h('p', { class: 'demo-selection' }, 'Click a site or a building in the city, or pick a participant below.');
+  const selection = h('p', { class: 'demo-selection' }, SELECTION_HINT);
   const problems = h('p', { class: 'demo-problems' });
 
   const stageHost = h('div', { class: 'demo-stage' });
@@ -90,7 +186,8 @@ function start(host) {
   host.appendChild(
     h(
       'div',
-      { class: 'demo-bar', role: 'toolbar', 'aria-label': 'Clock and view' },
+      { class: 'demo-bar', role: 'toolbar', 'aria-label': 'Data, clock and view' },
+      h('label', { class: 'demo-field' }, h('span', null, 'Data'), dataPicker),
       h('label', { class: 'demo-field' }, h('span', null, 'View'), picker),
       playBtn,
       h('span', { class: 'demo-speeds', role: 'group', 'aria-label': 'Speed' }, speedBtns),
@@ -100,10 +197,29 @@ function start(host) {
     ),
   );
   host.appendChild(
-    h('div', { class: 'demo-body' }, stageHost, h('aside', { class: 'demo-side', 'aria-label': 'Side panel' }, selection, problems, panelHost)),
+    h('div', { class: 'demo-body' }, stageHost, h('aside', { class: 'demo-side', 'aria-label': 'Side panel' }, dataNote, selection, problems, panelHost)),
   );
 
-  const panel = mountFollowPanel(panelHost, study, replay, { day });
+  /** Show another study: a fresh replay, panel and view, from day 0. */
+  function useStudy(next) {
+    const nextReplay = createReplay(next); // throws on an invalid study, before anything is taken down
+    if (playing) togglePlay();
+    if (handle) handle.destroy();
+    handle = null;
+    if (panel) panel.destroy();
+    study = next;
+    replay = nextReplay;
+    day = 0;
+    following = null;
+    slider.setAttribute('max', String(replay.lastDay));
+    jumpInput.setAttribute('max', String(replay.lastDay));
+    selection.textContent = SELECTION_HINT;
+    panel = mountFollowPanel(panelHost, study, replay, { day });
+    panel.on('unfollow', onPanelUnfollow);
+    panel.on('select', onPanelSelect);
+    switchView(viewIndex);
+    goTo(0, false);
+  }
 
   // --- views -----------------------------------------------------------------
   function switchView(i) {
@@ -112,6 +228,10 @@ function start(host) {
     problems.textContent = '';
     const entry = VIEWS[i];
     if (!entry) return;
+    if (!study) {
+      viewIndex = i;
+      return;
+    }
     const bad = checkView(entry.view);
     if (bad.length) {
       problems.textContent = `${entry.view.meta && entry.view.meta.name}: ${bad.join('; ')}`;
@@ -161,12 +281,12 @@ function start(host) {
     }
   }
 
-  panel.on('unfollow', () => {
+  function onPanelUnfollow() {
     followParticipant(null);
     selection.textContent = 'Following nobody.';
-  });
+  }
 
-  panel.on('select', (sel) => {
+  function onPanelSelect(sel) {
     if (sel.kind === 'participant') {
       const p = participantById(study, sel.id);
       followParticipant(sel.id);
@@ -176,10 +296,11 @@ function start(host) {
       if (e && e.participant) followParticipant(e.participant);
       selection.textContent = e ? `Event ${e.id} (${e.type}, day ${e.day}).` : `Event ${sel.id}.`;
     }
-  });
+  }
 
   // --- the clock -----------------------------------------------------------------
   function goTo(d, fromClock) {
+    if (!replay) return;
     day = replay.clampDay(d);
     if (handle) handle.setDay(day);
     panel.setDay(day);
@@ -203,6 +324,7 @@ function start(host) {
   }
 
   function togglePlay() {
+    if (!replay && !playing) return;
     playing = !playing;
     if (playing && day >= replay.lastDay) goTo(0, false);
     playBtn.textContent = playing ? 'Pause' : 'Play';
@@ -219,7 +341,7 @@ function start(host) {
 
   function tick(t) {
     frameId = null;
-    if (!playing) return;
+    if (!playing || !replay) return;
     // real elapsed time; only a very long gap (a tab back from the background) is capped
     const next = stepClock(clock, t, speed);
     clock = { lastT: next.lastT, acc: next.acc };
@@ -232,8 +354,7 @@ function start(host) {
   }
 
   SPEEDS.forEach((s, i) => speedBtns[i].setAttribute('aria-pressed', String(s.days === speed)));
-  switchView(0);
-  goTo(0, false);
+  chooseData(DATA_CHOICES[0].id);
 }
 
 const host = document.querySelector('main.demo');

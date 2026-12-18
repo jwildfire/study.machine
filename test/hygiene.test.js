@@ -26,6 +26,13 @@ const viewJs = under('views');
 const demoJs = under('demo');
 const adapterJs = under('adapter');
 
+/** The one network call the demo host page makes: the vendored datasim study, from its own origin. */
+const DEMO_FETCH = ".fetch(DATASIM_URL, { credentials: 'omit' })";
+const DEMO_FETCH_URL = "const DATASIM_URL = new URL('../vendor/datasim/0.1.0/prebuilt.json', import.meta.url);";
+
+/** Count the times `part` occurs in `text`. */
+const occurrences = (text, part) => text.split(part).length - 1;
+
 const FORBIDDEN = [
   [/\bfetch\s*\(/, 'fetch'],
   [/XMLHttpRequest/, 'XMLHttpRequest'],
@@ -134,12 +141,19 @@ test('the adapter keeps the same rules as core, and is pure', () => {
   }
 });
 
-test('the demo keeps the same rules, except that its host page may find its own element', () => {
+test('the demo keeps the same rules, except that its host page may find its own element and fetch the vendored study', () => {
   assert.ok(demoJs.length >= 2);
   for (const file of demoJs) {
-    const src = readFileSync(file, 'utf8');
+    let src = readFileSync(file, 'utf8');
     const rel = relative(ROOT, file);
     const isHost = rel === join('demo', 'demo.js');
+    if (isHost) {
+      const code = stripComments(src);
+      assert.equal((code.match(/\bfetch\b/g) || []).length, 1, `${rel} has one fetch`);
+      assert.equal(occurrences(code, DEMO_FETCH), 1, `${rel} fetches only the vendored study, without credentials`);
+      assert.equal(occurrences(code, DEMO_FETCH_URL), 1, `${rel} names the vendored study on its own origin`);
+      src = src.replace(DEMO_FETCH, '');
+    }
     assert.deepEqual(problemsIn(src, { hostPage: isHost }), [], rel);
     if (isHost) {
       const lookups = stripComments(src).match(/\bdocument\.\w+/g) || [];
@@ -158,7 +172,7 @@ test('every source file can be scanned', () => {
 test('views and the demo import only fixed relative paths inside the repository', () => {
   const allowed = [
     [viewJs, /^(?:\.\/[a-z-]+(?:\/[a-z-]+)?\.js|\.\.\/\.\.\/core\/[a-z-]+\.js)$/],
-    [demoJs, /^(?:\.\.\/(?:core|views|test\/fixtures)\/[a-z-]+|\.\/[a-z-]+)\.js$/],
+    [demoJs, /^(?:\.\.\/(?:core|views|adapter|test\/fixtures)\/[a-z-]+|\.\/[a-z-]+)\.js$/],
     [adapterJs, /^\.\.\/core\/[a-z-]+\.js$/],
   ];
   for (const [list, pattern] of allowed) {
@@ -213,12 +227,20 @@ test('no local home-directory paths in the repository', () => {
 });
 
 test('every HTML page carries the content security policy and no inline code or style', () => {
-  const csp =
-    '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'self\'; style-src \'self\'; img-src \'self\' data:; base-uri \'none\'; form-action \'none\'">';
-  for (const file of files.filter((f) => extname(f) === '.html')) {
+  const policy = (extra) =>
+    `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; ${extra}base-uri 'none'; form-action 'none'">`;
+  const csp = policy('');
+  // the demo may also fetch from its own origin (the vendored datasim study); nothing else differs
+  const demoCsp = policy("connect-src 'self'; ");
+  const pages = files.filter((f) => extname(f) === '.html');
+  assert.ok(pages.some((f) => relative(ROOT, f) === 'index.html'));
+  assert.ok(pages.some((f) => relative(ROOT, f) === join('demo', 'index.html')));
+  for (const file of pages) {
     const src = readFileSync(file, 'utf8');
     const rel = relative(ROOT, file);
-    assert.ok(src.includes(csp), `${rel} lacks the CSP meta`);
+    const want = rel === join('demo', 'index.html') ? demoCsp : csp;
+    assert.ok(src.includes(want), `${rel} lacks the CSP meta`);
+    assert.equal((src.match(/Content-Security-Policy/g) || []).length, 1, `${rel} has one policy`);
     assert.doesNotMatch(src, /<script(?![^>]*\bsrc=)[^>]*>/i, `${rel} has an inline script`);
     assert.doesNotMatch(src, /<style\b/i, `${rel} has a style block`);
     assert.doesNotMatch(src, /\sstyle\s*=/i, `${rel} has a style attribute`);
