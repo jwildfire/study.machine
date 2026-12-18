@@ -12,7 +12,7 @@ import { createStage } from '../core/stage.js';
 import { statusColor, statusName, tableColor, UI_COLORS } from '../core/palette.js';
 import { fromDatasimPrebuilt } from '../adapter/datasim.js';
 import * as tree from '../views/tree/index.js';
-import { plateSpots, rowsToDrop, fairOrder, paceFactor, MAX_FALLING, MAX_MINE_FALLING } from '../views/tree/index.js';
+import { plateSpots, rowsToDrop, fairOrder, paceFactor, snowClock, SNOW_DAY, MAX_FALLING, MAX_MINE_FALLING } from '../views/tree/index.js';
 import {
   TREE,
   DRIFT,
@@ -27,7 +27,12 @@ import {
   layoutPresents,
   presentLabel,
   presentLevel,
+  presentDepth,
   plateWidth,
+  presentPlateWidth,
+  PRESENT_PLATE_HEIGHT,
+  PLATE_HEIGHT,
+  PRESENT_LABEL_CHARS,
   groupBox,
   groupCapacity,
   DRIFT_CAPACITY,
@@ -39,6 +44,8 @@ import {
   selectFor,
   latestRow,
   fitUnits,
+  followMarks,
+  countUpTo,
 } from '../views/tree/world.js';
 import { cardModel, cardNodes } from '../views/tree/cards.js';
 import { SHAPES } from '../views/tree/draw.js';
@@ -204,8 +211,9 @@ test('labels stand inside the stage and clear of each other, with their longest 
     const boxes = spots.map((s) => {
       const n = digits(most(s.hit.kind, s.hit.id));
       const column = s.kind === 'present';
-      const w = column ? plateWidth(Math.max(s.name.length, n + 1)) : plateWidth(s.name.length + 1 + n);
-      const h = column ? 11.5 : 6;
+      const w = column ? presentPlateWidth(Math.max(s.name.length, n + 1)) : plateWidth(s.name.length + 1 + n);
+      const h = column ? PRESENT_PLATE_HEIGHT : PLATE_HEIGHT;
+      if (column) assert.ok(s.name.length <= PRESENT_LABEL_CHARS, `${label} ${s.name} is short`);
       const x = s.anchor === 'l' ? s.x : s.anchor === 'r' ? s.x - w : s.x - w / 2;
       return { id: `${s.hit.kind}:${s.hit.id}`, x, y: s.y, w, h };
     });
@@ -225,7 +233,9 @@ test('labels stand inside the stage and clear of each other, with their longest 
     }
   }
   assert.equal(presentLabel('Raw_OverallResponse'), 'OverallResp.');
+  assert.equal(presentLabel('Raw_OverallResponse', PRESENT_LABEL_CHARS), 'Overa.');
   assert.equal(presentLabel('LB'), 'LB');
+  assert.ok(datasimWorld.presents.every((p) => p.row === 0), 'datasim\'s 23 present labels stand on one row');
   assert.deepEqual(tierNames(3, false).map((t) => t.name), ['screening', 'enrollment', 'visit 1', 'visit 2', 'visit 3']);
   assert.equal(tierNames(2, true).slice(-1)[0].name, 'visit 2+');
 });
@@ -340,13 +350,24 @@ test('present counts equal the replay counts, every day, on both studies', () =>
         assert.equal(pr.count, state.counts[pr.table], `${label} ${pr.table} day ${d}`);
         assert.equal(sum[pr.table] || 0, state.counts[pr.table], `${label} ${pr.table} rows entering by day ${d}`);
         assert.equal(pr.total, state.totals[pr.table]);
-        assert.equal(pr.level, presentLevel(pr.count, w.maxTotal));
+        const geo = w.presentByTable.get(pr.table);
+        assert.equal(pr.level, presentLevel(pr.count, geo.total, presentDepth(geo)));
+        // every present is full on the last day, and not before its last row
+        if (d === r.lastDay) assert.equal(pr.level, presentDepth(geo), `${label} ${pr.table} full at the close`);
       }
     }
   }
   assert.equal(presentLevel(0, 100), 0);
   assert.ok(presentLevel(1, 3000) >= 1);
-  assert.ok(presentLevel(3000, 3000) <= TREE.presentBottom - TREE.presentTop);
+  assert.equal(presentLevel(3000, 3000), presentDepth());
+  assert.ok(presentDepth() <= TREE.presentBottom - TREE.presentTop);
+  // filling against its own total: a small table is not full early, and a big one keeps rising
+  assert.ok(presentLevel(100, 189) < presentDepth() * 0.6);
+  const mid = sceneAt(datasimWorld, datasimReplay.at(200));
+  const full = mid.presents.filter((pr) => pr.level === presentDepth(datasimWorld.presentByTable.get(pr.table)));
+  assert.ok(full.length <= 8, `${full.length} presents full on day 200`);
+  for (const p of datasimWorld.presents) assert.ok(p.top >= TREE.presentTop && TREE.presentBottom - p.top >= 15, `${p.table} height`);
+  assert.ok(new Set(datasimWorld.presents.map((p) => p.top)).size >= 2, 'presents come in more than one height');
 });
 
 test('the scene for a day does not depend on the days before it', () => {
@@ -557,10 +578,12 @@ test('mount draws on a pixel stage, and destroy leaves the element as it found i
     assert.equal(host.byClass('sm-tree-plate-tier').length, buildWorld(study).tiers.length);
     assert.equal(host.byClass('sm-tree-plate-group').length, 5);
     assert.equal(host.byClass('sm-tree-plate-kind').length, ORNAMENT_KINDS.length);
-    assert.ok(env.pending.size > 0, 'snow falls while mounted');
+    assert.equal(env.pending.size, 0, 'no frames while nothing moves');
     env.run(3);
     handle.setDay(60);
+    assert.equal(env.pending.size, 0, 'a jump rests at once');
     handle.setDay(61);
+    assert.ok(env.pending.size > 0, 'a step runs frames');
     env.run(3);
     handle.follow(study.participants[0].id);
     handle.destroy();
@@ -718,7 +741,7 @@ test('follow and setDay never send select; a click on a light or a present does,
   for (const [x, y, what] of [
     [TREE.cx, world.tiers[0].mid + 6, /^the screening tier/],
     [o.x, o.y + 2, /on the visit \d tier/],
-    [g.x + 2, g.y + 2, /^Withdrew/],
+    [g.x + 1, g.y + 2, /^Withdrew/],
     [DRIFT.x + 4, DRIFT.y + DRIFT.h - 3, /^Screen fail/i],
     [TREE.cx, TREE.starY, new RegExp(`^${s.meta.title}`)],
   ]) {
@@ -778,19 +801,35 @@ test('tiers and presents are reachable by keyboard; their labels work like the t
   handle.destroy();
 });
 
-test('the snow and twinkles are the same for the same frame time, and still under reduced motion', () => {
-  const at = (opts, steps) => {
-    const m = mounted(tinyStudy(), { day: 60, ...opts });
-    m.run(steps, 40);
+test('the snow and twinkles move only while a day steps, and a day at rest always draws the same', () => {
+  const lastPaint = (m) => {
     const log = ctxLog(m.host);
     const last = log.lastIndexOf(log.findLast((c) => c[0] === 'setTransform'));
-    const out = log.slice(last);
-    m.handle.destroy();
-    return out;
+    return log.slice(last);
   };
-  assert.deepEqual(at({ reducedMotion: false }, 25), at({ reducedMotion: false }, 25));
-  assert.notDeepEqual(at({ reducedMotion: false }, 25), at({ reducedMotion: false }, 26), 'the snow moves');
+  // mounted at rest: no frames, and the picture is the day's own
+  const a = mounted(tinyStudy(), { day: 60, reducedMotion: false });
+  assert.equal(a.pending.size, 0, 'no frames at rest');
+  const rest60 = lastPaint(a);
+  a.handle.setDay(61);
+  a.run(1);
+  const moving = lastPaint(a);
+  a.run(1);
+  assert.notDeepEqual(lastPaint(a), moving, 'the snow moves while the day steps');
+  a.run(200);
+  assert.equal(a.pending.size, 0, 'frames stop once everything has arrived');
+  const settled = lastPaint(a);
+  a.handle.follow(null);
+  assert.deepEqual(lastPaint(a), settled, 'a repaint at rest draws the same');
+  const b = mounted(tinyStudy(), { day: 61, reducedMotion: false });
+  assert.deepEqual(lastPaint(b), settled, 'the same picture as a fresh mount on that day');
+  assert.notDeepEqual(rest60, settled, 'another day, another moment of the snow');
+  a.handle.destroy();
+  b.handle.destroy();
+  assert.equal(snowClock(60, SNOW_DAY), snowClock(60, 99), 'the snow\'s clock stops at the day\'s own moment');
+  assert.equal(snowClock(61, 0), snowClock(60, SNOW_DAY), 'and goes on from there when the next day steps in');
   const still = mounted(tinyStudy(), { day: 60 });
+  still.handle.setDay(61);
   assert.equal(still.pending.size, 0, 'no frames under reduced motion');
   still.handle.destroy();
 });
@@ -833,4 +872,150 @@ test('two mounts on one page are independent', () => {
   assert.equal(a.childNodes.length, 0);
   assert.equal(b.childNodes.length, 1);
   hb.destroy();
+});
+
+// --- mended: follow marks, candle clicks, same-day steps, frames at rest, stable slots, the last day -------
+
+/** The 1 x 1 pixels a paint drew in one color, replayed from a recording log. */
+function pixelsIn(log, color) {
+  const out = new Set();
+  let fill = null;
+  for (const c of log) {
+    if (c[0] === 'set' && c[1] === 'fillStyle') fill = c[2];
+    else if (c[0] === 'fillRect' && fill === color && c[3] === 1 && c[4] === 1) out.add(`${c[1]},${c[2]}`);
+  }
+  return out;
+}
+
+test('following rings only ornaments with one of the participant\'s events by the day, and twinkles only their own', () => {
+  // checked against the events themselves, not the view's own index
+  const hasBy = (o, id, day) => o.eventDays.some((d, j) => d <= day && o.eventPeople[j] === id);
+  const ownToday = (o, id, day) => o.eventDays.some((d, j) => d === day && o.eventPeople[j] === id);
+  let rings = 0;
+  for (const day of [60, 122, 200, 300]) {
+    const scene = sceneAt(datasimWorld, datasimReplay.at(day));
+    for (const p of datasim.participants) {
+      const marks = followMarks(datasimWorld, scene, p.id);
+      const want = scene.ornaments.filter((i) => hasBy(datasimWorld.ornaments[i], p.id, day));
+      assert.deepEqual(marks.ringed, want, `${p.id} day ${day} rings`);
+      const twinkle = scene.twinkle.filter((i) => ownToday(datasimWorld.ornaments[i], p.id, day));
+      assert.deepEqual(marks.twinkling, twinkle, `${p.id} day ${day} twinkles`);
+      rings += want.length;
+    }
+  }
+  assert.ok(rings > 1000, 'the check covers many rings');
+  assert.deepEqual(followMarks(datasimWorld, sceneAt(datasimWorld, datasimReplay.at(60)), null), { ringed: [], twinkling: [] });
+
+  // drawn: S0001's first event in enrollment|entry|0 is on day 122, so on day 60 it has no ring
+  const o = datasimWorld.ornamentById.get('enrollment|entry|0');
+  assert.ok(o.firstDay <= 60, 'hung by day 60');
+  const ringAt = (day) => {
+    const m = mounted(datasim, { day });
+    m.handle.follow('S0001');
+    const gold = pixelsIn(ctxLog(m.host), UI_COLORS.focus);
+    m.handle.destroy();
+    return [[4, 2], [-4, 2], [0, 6], [0, -2]].every(([dx, dy]) => gold.has(`${o.x + dx},${o.y + dy}`));
+  };
+  assert.equal(ringAt(60), false, 'no ring before their event');
+  assert.equal(ringAt(122), true, 'a ring from the day of their event');
+});
+
+test('a candle is clicked anywhere on its body or flame, not only at its foot', () => {
+  for (const [label, study] of studies()) {
+    const world = label === 'datasim' ? datasimWorld : buildWorld(study);
+    const replay = label === 'datasim' ? datasimReplay : createReplay(study);
+    const scene = sceneAt(world, replay.at(replay.lastDay));
+    const drawn = scene.people.map((p) => ({ ...p, look: p.place === 'drift' ? 'flake' : p.place === 'tier' ? 'light' : 'candle' }));
+    const candles = drawn.filter((p) => p.look === 'candle');
+    assert.ok(candles.length > 5, label);
+    for (const c of candles) {
+      for (const dy of [-1, -4, -6, -9]) {
+        assert.deepEqual(hitTest(world, drawn, scene.ornaments, c.x, c.y + dy), { kind: 'person', id: c.id }, `${label} ${c.id} at ${dy}`);
+      }
+    }
+  }
+  // through the view: a click on the middle of a candle's body selects its participant
+  const m = mounted(datasim, { day: 365 });
+  const got = [];
+  m.handle.on('select', (p) => got.push(p));
+  const c = sceneAt(datasimWorld, datasimReplay.at(365)).people.find((p) => p.place === 'completed');
+  m.click(c.x, c.y - 4);
+  assert.deepEqual(got.pop(), { kind: 'participant', id: c.id });
+  m.handle.destroy();
+});
+
+test('setDay to the day already shown drops nothing in flight', () => {
+  const m = mounted(datasim, { reducedMotion: false });
+  const d = 139;
+  m.handle.setDay(d - 1);
+  m.run(1);
+  m.handle.setDay(d);
+  const counts = datasimReplay.at(d).counts;
+  const plates = m.host.byClass('sm-tree-plate-present');
+  const shown = () => plates.map((x) => Number(x.byClass('sm-tree-plate-count')[0].textContent));
+  const lagging = () => shown().some((n, i) => n < counts[datasimWorld.presents[i].table]);
+  assert.ok(lagging(), 'rows falling');
+  m.handle.setDay(d);
+  assert.ok(lagging(), 'still falling after the same day again');
+  assert.ok(m.pending.size > 0, 'and still moving');
+  m.run(200);
+  assert.deepEqual(shown(), datasimWorld.presents.map((t) => counts[t.table]));
+  assert.equal(m.pending.size, 0, 'then at rest');
+  m.handle.destroy();
+});
+
+test('a light keeps its slot for as long as it rests on a tier', () => {
+  let prev = null;
+  let stays = 0;
+  for (let d = 0; d <= datasimReplay.lastDay; d++) {
+    const scene = sceneAt(datasimWorld, datasimReplay.at(d));
+    const now = new Map(scene.people.map((p) => [p.id, p]));
+    if (prev) {
+      for (const p of scene.people) {
+        const q = prev.get(p.id);
+        if (!q || p.place !== 'tier' || q.place !== 'tier' || q.tier !== p.tier) continue;
+        stays += 1;
+        assert.deepEqual([p.x, p.y], [q.x, q.y], `${p.id} on day ${d}`);
+      }
+    }
+    prev = now;
+  }
+  assert.ok(stays > 10000, `${stays} light-days checked`);
+  // and a followed path runs down the tree: its steps sideways stay small on the whole
+  let across = 0;
+  let steps = 0;
+  for (const p of datasim.participants.filter((x) => x.outcome === 'completed')) {
+    const pts = pathOf(datasimWorld, sceneAt(datasimWorld, datasimReplay.at((p.endDay ?? 365) - 1)), p.id).points.slice(1);
+    for (let i = 1; i < pts.length; i++) {
+      across += Math.abs(pts[i][0] - pts[i - 1][0]);
+      steps += 1;
+    }
+  }
+  assert.ok(across / steps < 25, `mean sideways step ${(across / steps).toFixed(1)} px`);
+});
+
+test('the last day shines: the star glows and the lit candles have a warm halo', () => {
+  const alphas = (day) => {
+    const m = mounted(datasim, { day });
+    const set = ctxLog(m.host).filter((c) => c[0] === 'set' && c[1] === 'globalAlpha').map((c) => c[2]);
+    m.handle.destroy();
+    return set;
+  };
+  const glowAlpha = (a) => Math.abs(a - 0.22) < 1e-9;
+  assert.ok(alphas(365).some(glowAlpha), 'halo on the last day');
+  assert.ok(!alphas(364).some(glowAlpha), 'none the day before');
+});
+
+test('a present card says when its latest row is still falling', () => {
+  const s = tinyStudy();
+  const world = buildWorld(s);
+  const replay = createReplay(s);
+  const day = world.tableRows.get('LB').days.find((d) => d > 0);
+  const state = replay.at(day);
+  const scene = sceneAt(world, state);
+  const falling = cardModel(world, state, scene, { kind: 'present', id: 'LB' }, { inFlight: new Map([['LB', 1]]) });
+  assert.match(falling.row.caption, /still falling$/);
+  const landed = cardModel(world, state, scene, { kind: 'present', id: 'LB' }, { inFlight: new Map() });
+  assert.doesNotMatch(landed.row.caption, /falling/);
+  assert.equal(countUpTo(world.tableRows.get('LB').days, day) > 0, true);
 });

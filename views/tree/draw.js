@@ -12,7 +12,7 @@
  */
 
 import { PALETTE, statusColor, tableColor, laneColor, UI_COLORS } from '../../core/palette.js';
-import { TREE, DRIFT, ORNAMENT_KINDS, GROUPS, presentLevel, hash01, driftTop } from './world.js';
+import { TREE, DRIFT, ORNAMENT_KINDS, GROUPS, presentLevel, presentDepth, hash01, driftTop, followMarks } from './world.js';
 
 /**
  * The scenery's colors. They carry no meaning on their own.
@@ -167,24 +167,29 @@ export function drawOrnament(c, kind, x, y, palette = PALETTE) {
   });
 }
 
-/** A light bulb: a soft glow, the bulb in its status color, and a glint. */
+/**
+ * A light bulb: a round bulb (a 3 x 3 cross) in its status color with a
+ * bright heart, dark at its corners so neighbors stay apart, and a faint glow
+ * of its own color one pixel out, so it reads as lit on the green tree.
+ */
 function bulb(c, x, y, col, dim) {
   x = Math.round(x);
   y = Math.round(y);
   const a = c.globalAlpha;
   if (!dim) {
-    c.globalAlpha = a * 0.26;
-    R(c, x - 3, y - 1, 7, 3, col);
-    R(c, x - 1, y - 3, 3, 7, col);
-    R(c, x - 2, y - 2, 5, 5, col);
+    c.globalAlpha = a * 0.35;
+    P1(c, x - 2, y, col);
+    P1(c, x + 2, y, col);
+    P1(c, x, y - 2, col);
+    P1(c, x, y + 2, col);
   }
-  c.globalAlpha = a * 0.8;
-  R(c, x - 2, y - 1, 5, 3, SCENERY.pine0);
-  R(c, x - 1, y - 2, 3, 5, SCENERY.pine0);
+  c.globalAlpha = a * 0.85;
+  for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) P1(c, x + dx, y + dy, SCENERY.pine0);
   c.globalAlpha = a * (dim ? 0.45 : 1);
-  R(c, x - 1, y - 1, 3, 3, col);
+  R(c, x - 1, y, 3, 1, col);
+  R(c, x, y - 1, 1, 3, col);
   c.globalAlpha = a;
-  if (!dim) P1(c, x - 1, y - 1, SCENERY.white);
+  if (!dim) P1(c, x, y, shade(col, 0.75));
 }
 
 /** A snowflake: a small cross in the screen-failure grey with a white heart. */
@@ -200,10 +205,18 @@ function flake(c, x, y, col) {
   P1(c, x, y, SCENERY.white);
 }
 
-/** A candle with its foot at `x`, `y`: its status color, lit unless `out`. */
-function candle(c, x, y, col, out, flicker) {
+/** A candle with its foot at `x`, `y`: its status color, lit unless `out`; a warm glow round the flame when `halo`. */
+function candle(c, x, y, col, out, flicker, halo) {
   x = Math.round(x);
   y = Math.round(y);
+  if (halo && !out) {
+    const a0 = c.globalAlpha;
+    c.globalAlpha = a0 * 0.22;
+    R(c, x - 2, y - 12, 5, 7, SCENERY.flame1);
+    c.globalAlpha = a0 * 0.3;
+    R(c, x - 2, y - 1, 5, 1, SCENERY.flame0);
+    c.globalAlpha = a0;
+  }
   R(c, x - 1, y - 6, 3, 6, SCENERY.ink);
   R(c, x - 1, y - 6, 2, 6, col);
   R(c, x - 1, y - 6, 1, 5, shade(col, 0.45));
@@ -323,6 +336,12 @@ function paintTier(g, tier, above) {
   }
 }
 
+/** True when a point is inside one of the boxes. */
+function insideAny(boxes, x, y) {
+  for (const b of boxes) if (x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h) return true;
+  return false;
+}
+
 /**
  * Draw everything that never changes for a study: the night sky and hills,
  * the snow, the tree skirt and drift, the trunk, the tiers, the star, and
@@ -331,9 +350,11 @@ function paintTier(g, tier, above) {
  * @param {CanvasRenderingContext2D} g
  * @param {object} world  From `buildWorld`.
  * @param {object} [palette=PALETTE]
+ * @param {Array<{x: number, y: number, w: number, h: number}>} [calm=[]]  Boxes kept clear of stars, so
+ *   the legends' text reads.
  * @returns {void}
  */
-export function paintStatic(g, world, palette = PALETTE) {
+export function paintStatic(g, world, palette = PALETTE, calm = []) {
   const W = TREE.width;
   const H = TREE.height;
   // the night: bands of blue, dithered where they meet
@@ -341,14 +362,18 @@ export function paintStatic(g, world, palette = PALETTE) {
   bands.forEach(([y, col], i) => R(g, 0, y, W, (bands[i + 1] ? bands[i + 1][0] : H) - y, col));
   for (let i = 1; i < bands.length; i++) {
     const y = bands[i][0];
+    // the lower band reaches up into the one above in three thinning steps, and the upper one down into it
     for (let x = 0; x < W; x += 2) P1(g, x + ((y / 2) % 2), y - 1, bands[i][1]);
     for (let x = 1; x < W; x += 4) P1(g, x, y - 3, bands[i][1]);
+    for (let x = 3; x < W; x += 8) P1(g, x, y - 6, bands[i][1]);
+    for (let x = 2; x < W; x += 4) P1(g, x, y + 2, bands[i - 1][1]);
+    for (let x = 5; x < W; x += 8) P1(g, x, y + 5, bands[i - 1][1]);
   }
   // still stars
   for (let i = 0; i < 70; i++) {
     const x = Math.floor(hash01(`star|x|${i}`) * W);
     const y = Math.floor(hash01(`star|y|${i}`) * 150);
-    if (Math.abs(x - TREE.cx) < 40 + y * 0.75) continue;
+    if (Math.abs(x - TREE.cx) < 40 + y * 0.75 || insideAny(calm, x, y)) continue;
     P1(g, x, y, hash01(`star|c|${i}`) < 0.3 ? SCENERY.gold3 : SCENERY.star);
   }
   // far hills
@@ -365,18 +390,19 @@ export function paintStatic(g, world, palette = PALETTE) {
     const y = TREE.ground + 2 + Math.floor(hash01(`snow|y|${i}`) * (H - TREE.ground - 2));
     P1(g, x, y, hash01(`snow|c|${i}`) < 0.7 ? SCENERY.snowShade : SCENERY.snowLight);
   }
-  // the drift where screen failures settle: a low mound, shaded on its right
+  // the drift where screen failures settle: a low mound in blue shade, so its flakes stand out on it
   const dmid = DRIFT.x + DRIFT.w / 2;
   for (let x = DRIFT.x; x < DRIFT.x + DRIFT.w; x++) {
     const u = (x - dmid) / (DRIFT.w / 2);
     const top = driftTop(x);
-    R(g, x, top, 1, DRIFT.y + DRIFT.h - top, SCENERY.snow);
+    R(g, x, top, 1, DRIFT.y + DRIFT.h - top, SCENERY.snowShade);
     P1(g, x, top, SCENERY.snowLight);
-    // the shaded side of the mound: a band under its crest that thins toward the foot
+    P1(g, x, top + 1, SCENERY.snow);
+    // the shaded side of the mound: a deeper band under its crest that thins toward the foot
     if (u > 0.15) {
-      const band = Math.max(1, Math.round(6 * (1 - u)));
-      R(g, x, top + 1, 1, band, SCENERY.snowShade);
-      if (x % 3 === 0) P1(g, x, top + 1 + band, SCENERY.snowShade);
+      const band = Math.max(1, Math.round(5 * (1 - u)));
+      R(g, x, top + 2, 1, band, SCENERY.snowDeep);
+      if (x % 3 === 0) P1(g, x, top + 2 + band, SCENERY.snowDeep);
     }
   }
   // the tree skirt under the candles: an oval of dark cloth with a white trim
@@ -406,9 +432,9 @@ export function paintStatic(g, world, palette = PALETTE) {
   for (const p of world.presents) paintPresentShell(g, p, palette);
 }
 
-/** A present's box with nothing in it yet (dark wrapping in its table's color), its lid, ribbon and bow. */
+/** A present's box with nothing in it yet (dark wrapping in its table's color), its lid, ribbons and bow. */
 function paintPresentShell(g, p, palette) {
-  const top = TREE.presentTop;
+  const top = p.top ?? TREE.presentTop;
   const bottom = TREE.presentBottom;
   const col = tableColor(p.table, palette);
   const dark = shade(col, -0.6);
@@ -424,31 +450,49 @@ function paintPresentShell(g, p, palette) {
   R(g, p.x - 2, top, p.w + 4, 3, SCENERY.ink);
   R(g, p.x - 1, top, p.w + 2, 2, col);
   R(g, p.x - 1, top, p.w + 2, 1, shade(col, 0.45));
-  // the ribbon down the middle, and the bow on the lid
+  // the ribbon down the middle and round the box, and the bow on the lid
   const rx = p.cx;
   R(g, rx - 1, top, 2, bottom - top - 1, SCENERY.ribbon);
   R(g, rx, top + 3, 1, bottom - top - 4, SCENERY.ribbonShade);
-  paintBow(g, rx, TREE.bowTop, hash01(`${p.table}|bow`) < 0.5);
+  paintBand(g, p, null);
+  paintBow(g, rx, top - 6, hash01(`${p.table}|bow`) < 0.5);
 }
 
-/** A bow: two loops, a knot and two tails, in the ribbon's cream. */
+/** The row a present's ribbon goes round it at: a little below the middle of its box. */
+function bandY(p) {
+  return Math.round(((p.top ?? TREE.presentTop) + TREE.presentBottom) / 2) + 1;
+}
+
+/** The ribbon round a present, 2 px tall; over the fill (`over` the fill color) it is drawn again. */
+function paintBand(g, p, over) {
+  const y = bandY(p);
+  R(g, p.x, y, p.w, 2, SCENERY.ribbon);
+  R(g, p.x, y + 1, p.w, 1, SCENERY.ribbonShade);
+  if (over) P1(g, p.cx - 1, y, SCENERY.ribbonShade);
+}
+
+/** A bow: two full loops, a knot and two tails, in the ribbon's cream with a shade (`S`) where the loops fold. */
 const BOW_ROWS = Object.freeze([
-  Object.freeze(['.WW...WW.', 'W..W.W..W', '.WWWKWWW.', '...W.W...', '..W...W..']),
-  Object.freeze(['WW.....WW', 'W.WW.WW.W', '.WWWKWWW.', '..W...W..', '.W.....W.']),
+  Object.freeze(['WW.....WW', 'WSWW.WWSW', '.WWWKWWW.', '..WW.WW..', '.W.....W.']),
+  Object.freeze(['.W.....W.', 'WWW...WWW', 'WSWWKWWSW', '..W...W..', '.W.....W.']),
 ]);
 
 function paintBow(g, cx, top, other) {
   const rows = BOW_ROWS[other ? 1 : 0];
   const left = cx - 4;
-  // an ink edge first, so the cream reads on the snow
+  // an ink edge first, one pixel round the bow, so the cream reads on the snow
   rows.forEach((row, j) => {
-    for (let i = 0; i < row.length; i++) if (row[i] !== '.') R(g, left + i - 1, top + j - 1, 3, 3, SCENERY.ink);
+    for (let i = 0; i < row.length; i++) {
+      if (row[i] === '.') continue;
+      R(g, left + i - 1, top + j, 3, 1, SCENERY.ink);
+      R(g, left + i, top + j - 1, 1, 3, SCENERY.ink);
+    }
   });
   rows.forEach((row, j) => {
     for (let i = 0; i < row.length; i++) {
       const ch = row[i];
       if (ch === '.') continue;
-      P1(g, left + i, top + j, ch === 'K' ? SCENERY.ribbonShade : SCENERY.ribbon);
+      P1(g, left + i, top + j, ch === 'K' || ch === 'S' ? SCENERY.ribbonShade : SCENERY.ribbon);
     }
   });
 }
@@ -493,6 +537,8 @@ const SNOWFLAKES = 64;
  * @param {?string} [frame.follow]                The participant followed.
  * @param {?{points: number[][]}} [frame.path]    Their path.
  * @param {?{x: number, y: number, w: number, h: number}} [frame.hover]  An outline round what the pointer is on.
+ * @param {Array<{x: number, y: number, w: number, h: number}>} [frame.calm]  Boxes the snow and twinkling
+ *   stars keep out of, so the legends' text reads.
  * @param {object} [palette=PALETTE]
  * @returns {void}
  */
@@ -504,13 +550,14 @@ export function paintDynamic(g, world, frame, palette = PALETTE) {
   const inFlight = frame.inFlight || new Map();
   const pop = frame.pop || new Map();
   const landed = frame.landed || new Map();
+  const calm = frame.calm || [];
 
   // stars that twinkle in the sky
   if (frame.moving) {
     for (let i = 0; i < 12; i++) {
       const x = Math.floor(hash01(`tw|x|${i}`) * TREE.width);
       const y = Math.floor(hash01(`tw|y|${i}`) * 120);
-      if (Math.abs(x - TREE.cx) < 40 + y * 0.75) continue;
+      if (Math.abs(x - TREE.cx) < 40 + y * 0.75 || insideAny(calm, x, y)) continue;
       const on = Math.sin(t * (1.3 + hash01(`tw|s|${i}`)) + i * 2.1) > 0.55;
       if (on) {
         P1(g, x, y, SCENERY.star);
@@ -522,34 +569,33 @@ export function paintDynamic(g, world, frame, palette = PALETTE) {
     }
   }
 
-  // the star glows when someone is screened, and gently all the time while things move
+  // the star glows when someone is screened, and gently all the time while things move; on the study's
+  // last day it shines and every lit candle at the foot glows, so the closing picture is the brightest
+  const finale = scene.day >= world.lastDay;
   const idle = frame.moving ? 0.25 + 0.15 * Math.sin(t * 1.7) : 0;
-  const glow = Math.max(idle, frame.starGlow || 0, scene.screenedToday > 0 && !frame.moving ? 0.6 : 0);
+  const glow = Math.max(idle, frame.starGlow || 0, scene.screenedToday > 0 && !frame.moving ? 0.6 : 0, finale ? 0.9 : 0);
   if (glow > 0) paintStar(g, glow);
 
   // while someone is followed the tree dims, so their path and ornaments stand out
   if (fol) R(g, 0, 0, TREE.width, TREE.ground, SCENERY.wash);
 
-  // ornaments, each on its hook; new ones pop on; those with an event today sparkle
-  const mineOrn = [];
+  // ornaments, each on its hook; new ones pop on; those with an event today sparkle. While someone is
+  // followed, only ornaments holding one of their events by the day are ringed, and only their own events twinkle.
+  const marks = followMarks(world, scene, fol);
+  const mineOrn = new Set(marks.ringed);
   g.globalAlpha = fol ? 0.35 : 1;
   for (const i of scene.ornaments) {
-    const o = world.ornaments[i];
-    if (fol && o.people.has(fol)) {
-      mineOrn.push(i);
-      continue;
-    }
-    paintOneOrnament(g, o, pop, palette);
+    if (mineOrn.has(i)) continue;
+    paintOneOrnament(g, world.ornaments[i], pop, palette);
   }
   g.globalAlpha = 1;
-  for (const i of mineOrn) {
+  for (const i of marks.ringed) {
     const o = world.ornaments[i];
     paintOneOrnament(g, o, pop, palette);
     ring(g, o.x, o.y + 2, 4, focus);
   }
-  for (const i of scene.twinkle) {
+  for (const i of fol ? marks.twinkling : scene.twinkle) {
     const o = world.ornaments[i];
-    if (fol && !o.people.has(fol)) continue;
     sparkle(g, o.x + 2, o.y, frame.moving ? Math.floor(t * 8 + i) % 3 : 1);
   }
 
@@ -558,7 +604,7 @@ export function paintDynamic(g, world, frame, palette = PALETTE) {
   scene.presents.forEach((pr, i) => {
     const geo = world.presents[i];
     const have = Math.max(0, pr.count - (inFlight.get(pr.table) || 0));
-    const lv = presentLevel(have, world.maxTotal);
+    const lv = presentLevel(have, geo.total, presentDepth(geo));
     if (lv <= 0) return;
     const col = tableColor(pr.table, palette);
     R(g, geo.x, bottom - lv, geo.w, lv, col);
@@ -566,8 +612,9 @@ export function paintDynamic(g, world, frame, palette = PALETTE) {
       for (let x = geo.x; x < geo.x + geo.w; x += 1) if ((x + y) % 4 === 0) P1(g, x, y, SCENERY.stripe);
     }
     R(g, geo.x, bottom - lv, geo.w, 1, SCENERY.shine);
-    // the ribbon runs down the filled part
+    // the ribbons run down and round the filled part
     R(g, geo.cx - 1, bottom - lv, 2, lv, SCENERY.ribbon);
+    if (bandY(geo) + 1 >= bottom - lv) paintBand(g, geo, col);
     const lf = landed.get(pr.table) || 0;
     if (lf > 0) P1(g, geo.x + 1 + (Math.floor(lf * 40) % Math.max(1, geo.w - 2)), bottom - lv - 1, SCENERY.white);
   });
@@ -590,11 +637,11 @@ export function paintDynamic(g, world, frame, palette = PALETTE) {
       continue;
     }
     g.globalAlpha = fol ? 0.3 : 1;
-    paintPerson(g, p, t, frame.moving, palette);
+    paintPerson(g, p, t, frame.moving, palette, finale);
   }
   g.globalAlpha = 1;
   if (followed) {
-    paintPerson(g, followed, t, false, palette);
+    paintPerson(g, followed, t, false, palette, finale);
     const x = Math.round(followed.x);
     const y = Math.round(followed.y) - (followed.look === 'candle' ? 4 : 0);
     ring(g, x, y, 4, SCENERY.ink);
@@ -623,6 +670,7 @@ export function paintDynamic(g, world, frame, palette = PALETTE) {
   g.globalAlpha = 0.85;
   for (let i = 0; i < SNOWFLAKES; i++) {
     const f = snowAt(i, frame.moving ? t : 0);
+    if (insideAny(calm, f.x, f.y) || insideAny(calm, f.x + 1, f.y + 1)) continue;
     if (f.big) R(g, f.x, f.y, 2, 2, SCENERY.snowLight);
     else P1(g, f.x, f.y, SCENERY.snow);
   }
@@ -674,7 +722,7 @@ function sparkle(g, x, y, size) {
 }
 
 /** A participant as the view shows them now: a light, a falling or resting flake, or a candle. */
-function paintPerson(g, p, t, moving, palette) {
+function paintPerson(g, p, t, moving, palette, finale = false) {
   const col = statusColor(p.status, palette);
   if (p.look === 'flake') {
     flake(g, p.x, p.y, statusColor('screen-failed', palette));
@@ -682,7 +730,7 @@ function paintPerson(g, p, t, moving, palette) {
   }
   if (p.look === 'candle') {
     const flicker = moving && Math.sin(t * 9 + hash01(p.id) * 20) > 0.6;
-    candle(g, p.x, p.y, col, p.status === 'died', flicker);
+    candle(g, p.x, p.y, col, p.status === 'died', flicker, finale && p.rest !== false);
     return;
   }
   // lights twinkle while the picture moves: now and then a bulb dims for a moment

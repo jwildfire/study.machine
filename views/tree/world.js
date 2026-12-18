@@ -24,7 +24,8 @@ import { statusOf } from '../../core/replay.js';
  * - `minHalf`, `maxHalf`: half the width of the first and the last tier at their foot.
  * - `trunkTop`, `trunkBottom`, `trunkHalf`: the trunk. `ground`: where the snow starts.
  * - `groupPlate`: where the disposition labels stand. `footTop`, `footBottom`: the candles' band.
- * - `bowTop`, `presentTop`, `presentBottom`: the presents. `labelTop`: their labels.
+ * - `bowTop`, `presentTop`, `presentBottom`: the tallest present's bow and box, and the foot every present
+ *   stands on (shorter presents start lower: see `layoutPresents`). `labelTop`: their labels.
  * @type {Readonly<Record<string, number>>}
  */
 export const TREE = Object.freeze({
@@ -41,7 +42,7 @@ export const TREE = Object.freeze({
   trunkBottom: 186,
   trunkHalf: 8,
   ground: 181,
-  groupPlate: 175,
+  groupPlate: 177,
   footTop: 187,
   footBottom: 213,
   bowTop: 225,
@@ -110,7 +111,7 @@ const GROUP_SPAN = Object.freeze({
 const CANDLE_ROWS = Object.freeze([196, 204, 212]);
 
 /** The snow drift for screen failures, at the foot on the left. */
-export const DRIFT = Object.freeze({ x: 4, y: 184, w: 94, h: 28 });
+export const DRIFT = Object.freeze({ x: 4, y: 184, w: 90, h: 28 });
 
 /**
  * The top of the drift's mound at a column, in stage pixels.
@@ -283,17 +284,25 @@ export function rolesOfEvents(study) {
 
 /**
  * A raw table's name as short as its label needs: datasim's `Raw_` prefix
- * dropped, and names over 12 characters cut to 11 and a dot. Copied from
- * views/subway/world.js.
+ * dropped, and names over `max` characters cut to one less and a dot. Copied
+ * from views/subway/world.js, with `max` added.
  *
  * @param {string} name
+ * @param {number} [max=12]  The most characters the label may have.
  * @returns {string}
  */
-export function presentLabel(name) {
+export function presentLabel(name, max = 12) {
   const s = String(name);
   const short = s.startsWith('Raw_') && s.length > 4 ? s.slice(4) : s;
-  return short.length > 12 ? short.slice(0, 11) + '.' : short;
+  return short.length > max ? short.slice(0, max - 1) + '.' : short;
 }
+
+/**
+ * The most characters a present's label shows, so 23 labels stand on one
+ * row at a size that still reads on a small stage.
+ * @type {number}
+ */
+export const PRESENT_LABEL_CHARS = 6;
 
 /**
  * Put table names in the palette's order (`Raw_` names by the name without
@@ -313,25 +322,55 @@ export function tableOrder(names) {
 
 /**
  * About how wide a text label is, in stage pixels, for `chars` characters:
- * 9 px monospace text at 0.6 em a character on the 2x stage, plus the
+ * 11 px monospace text at 0.6 em a character on the 2x stage, plus the
  * label's padding and border.
  *
  * @param {number} chars
  * @returns {number}
  */
 export function plateWidth(chars) {
-  return chars * 2.7 + 4;
+  return chars * 3.3 + 4;
 }
 
 /**
+ * About how wide a present's label is, in stage pixels, for `chars`
+ * characters: 10 px monospace text on the 2x stage, with no padding and a
+ * 1 px border.
+ *
+ * @param {number} chars
+ * @returns {number}
+ */
+export function presentPlateWidth(chars) {
+  return chars * 3 + 1;
+}
+
+/**
+ * How tall a present's label is, in stage pixels: its name over its count.
+ * @type {number}
+ */
+export const PRESENT_PLATE_HEIGHT = 13;
+
+/**
+ * How tall any other label is, in stage pixels.
+ * @type {number}
+ */
+export const PLATE_HEIGHT = 8;
+
+/** The box tops presents may have, tallest first: a hash of the table's name picks one. */
+const PRESENT_TOPS = Object.freeze([TREE.presentTop, TREE.presentTop + 4, TREE.presentTop + 8]);
+
+/**
  * Lay out one present per table along the bottom of the stage: as wide as
- * fit (at most 22 px, with at least 4 px between), centered. Labels stand in
- * one row when every one fits within the spacing of the presents, else on
- * two alternating rows (`row` 0 or 1).
+ * fit (at most 22 px, with at least 4 px between), centered. Each present
+ * is one of three heights, by a hash of its table's name, so the row looks
+ * like a pile of gifts: `top` is its box's top (its bow sits 6 px above).
+ * Labels, cut to `PRESENT_LABEL_CHARS`, stand in one row when every one fits
+ * within the spacing of the presents, else on two alternating rows (`row` 0
+ * or 1).
  *
  * @param {string[]} names  Table names, in the order to draw them.
  * @param {number} [width=480]
- * @returns {Array<{table: string, label: string, x: number, w: number, cx: number, row: number}>}
+ * @returns {Array<{table: string, label: string, x: number, w: number, cx: number, row: number, top: number}>}
  */
 export function layoutPresents(names, width = TREE.width) {
   const n = names.length;
@@ -340,26 +379,39 @@ export function layoutPresents(names, width = TREE.width) {
   const pitch = Math.min(30, (width - 2 * margin) / n);
   const w = Math.max(3, Math.min(22, Math.floor(pitch) - 4));
   const start = (width - pitch * n) / 2;
-  const labels = names.map(presentLabel);
-  const oneRow = labels.every((l) => plateWidth(l.length) <= pitch - 1);
+  const labels = names.map((name) => presentLabel(name, PRESENT_LABEL_CHARS));
+  const oneRow = labels.every((l) => presentPlateWidth(l.length) <= pitch - 1);
   return names.map((table, i) => {
     const x = Math.round(start + i * pitch + (pitch - w) / 2);
-    return { table, label: labels[i], x, w, cx: x + Math.floor(w / 2), row: oneRow ? 0 : i % 2 };
+    const top = PRESENT_TOPS[Math.floor(hash01(`${table}|height`) * PRESENT_TOPS.length)];
+    return { table, label: labels[i], x, w, cx: x + Math.floor(w / 2), row: oneRow ? 0 : i % 2, top };
   });
 }
 
 /**
- * How full a present stands: by the log of its rows against the largest
- * table, so small tables still show. At least 1 px once it has a row.
+ * How deep a present's fill can be, in pixels: its box less its lid and edges.
  *
- * @param {number} count     Rows in the present.
- * @param {number} maxTotal  Rows in the largest table over the whole study.
+ * @param {{top: number}} [present]  From `layoutPresents`. Default: the tallest present.
+ * @returns {number}
+ */
+export function presentDepth(present) {
+  const top = present && Number.isFinite(present.top) ? present.top : TREE.presentTop;
+  return TREE.presentBottom - top - 5;
+}
+
+/**
+ * How full a present stands: its rows so far as a share of its own rows over
+ * the whole study, so every present keeps filling as its rows come in and is
+ * full on the study's last day. At least 1 px once it has a row.
+ *
+ * @param {number} count   Rows in the present.
+ * @param {number} total   Rows the present holds by the study's last day.
+ * @param {number} [depth] Its fill depth in pixels (`presentDepth`). Default: the tallest present's.
  * @returns {number}  Fill height in pixels.
  */
-export function presentLevel(count, maxTotal) {
+export function presentLevel(count, total, depth = presentDepth()) {
   if (!(count > 0)) return 0;
-  const depth = TREE.presentBottom - TREE.presentTop - 5;
-  return Math.max(1, Math.min(depth, Math.round((depth * Math.log(1 + count)) / Math.log(1 + Math.max(1, maxTotal)))));
+  return Math.max(1, Math.min(depth, Math.round((depth * count) / Math.max(1, total, count))));
 }
 
 /**
@@ -546,7 +598,10 @@ export function fitUnits(counts, hooks) {
  * - `info`: per participant, the days they arrived on each tier (`arrive`)
  *   and their visit days after enrollment.
  * - `ornaments`: every ornament the study ever hangs, with its tier, kind,
- *   hook, first day, and the days and participants of its events.
+ *   hook, first day, and the days and participants of its events
+ *   (`firstDayOf` and `daysOf`, per participant; see `ornamentHas`).
+ * - `stays`: per tier and participant, the slot their light holds for as
+ *   long as it rests on that tier (see `slotStays`).
  * - `units`: events an ornament stands for, per kind.
  * - `rowsByDay[d]`: the rows that enter the study on day `d`, as the replay
  *   counts them, each with the tier it falls from (`-1`: the star).
@@ -616,6 +671,14 @@ export function buildWorld(study) {
       for (let j = 0; j * u < list.length; j++) {
         const part = list.slice(j * u, (j + 1) * u);
         const days = part.map((x) => x.e.day);
+        // per participant: the day of their first event in this ornament, and the days of all of them
+        const firstDayOf = new Map();
+        const daysOf = new Map();
+        for (const { e } of part) {
+          if (!firstDayOf.has(e.participant)) firstDayOf.set(e.participant, e.day);
+          if (!daysOf.has(e.participant)) daysOf.set(e.participant, new Set());
+          daysOf.get(e.participant).add(e.day);
+        }
         made.push({
           id: `${tier.key}|${k}|${j}`,
           tier: t,
@@ -625,7 +688,8 @@ export function buildWorld(study) {
           eventDays: days,
           eventPeople: part.map((x) => x.e.participant),
           days: new Set(days),
-          people: new Set(part.map((x) => x.e.participant)),
+          firstDayOf,
+          daysOf,
         });
       }
     }
@@ -697,6 +761,8 @@ export function buildWorld(study) {
   }
   for (const list of sourceRowDays.values()) list.sort((a, b) => a - b);
   const maxTotal = Math.max(1, ...Object.values(totals));
+  // what each present holds on the last day: it is full then
+  for (const p of presents) p.total = tableRows.get(p.table).days.length;
 
   // event types seen at each place, for the cards
   const tierTypes = tiers.map(() => new Set());
@@ -718,16 +784,19 @@ export function buildWorld(study) {
   // what a point can hit, in the order it is tried (lights and ornaments are tried first, by the hit test)
   const regions = [];
   for (const p of presents) {
-    regions.push({ kind: 'present', id: p.table, x: p.x - 1, y: TREE.bowTop, w: p.w + 2, h: TREE.presentBottom - TREE.bowTop + 2 });
+    regions.push({ kind: 'present', id: p.table, x: p.x - 1, y: p.top - 6, w: p.w + 2, h: TREE.presentBottom - p.top + 8 });
   }
   for (const g of GROUPS) regions.push({ kind: 'group', id: g, ...groupBox(g) });
   regions.push({ kind: 'drift', id: 'screen-failed', x: DRIFT.x, y: DRIFT.y, w: DRIFT.w, h: DRIFT.h });
   regions.push({ kind: 'star', id: 'star', x: TREE.cx - 8, y: TREE.starY - 8, w: 17, h: 15 });
 
+  const stays = slotStays(study, tiers, info, visitTiers, lastDay);
+
   return {
     study,
     lastDay,
     roleOf,
+    stays,
     tiers,
     visitTiers,
     folded,
@@ -798,63 +867,110 @@ export function placeOf(p, status, day, lastDay) {
 }
 
 /**
- * Give each participant on a tier a light slot. Everyone has a slot they
- * would like, a hash of their id and the tier, so lights look scattered and
- * keep their places as others come and go; in the order they arrived on the
- * tier (then by id), each takes that slot or the next free one along. Pure:
- * the result depends only on who is on the tier.
+ * The point on a tier a participant's light would like to rest at: on a row
+ * picked by a hash of their id and the tier, at the same share of the row's
+ * width on every tier (a hash of their id alone). So a light keeps to about
+ * the same side of the tree as it steps down, and a followed participant's
+ * path runs down the tree rather than across it.
  *
- * @param {{key: string, slots: number[][]}} tier
- * @param {Array<{id: string, arrive: number}>} people  Who is on the tier.
- * @returns {{at: Map<string, number[]>, overflow: number}}  Each person's slot, and how many found none
- *   (they share their wished slot).
+ * @param {{key: string, slots: number[][], halfAt: (y: number) => number}} tier
+ * @param {string} id
+ * @returns {number[]}  `[x, y]`.
  */
-export function assignSlots(tier, people) {
-  const n = tier.slots.length;
-  const at = new Map();
-  let overflow = 0;
-  if (n === 0) {
-    for (const p of people) at.set(p.id, [TREE.cx, tier.mid ?? TREE.top]);
-    return { at, overflow: people.length };
-  }
-  const order = people.slice().sort((a, b) => a.arrive - b.arrive || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-  const taken = new Uint8Array(n);
-  for (const p of order) {
-    const wish = Math.floor(hash01(`${p.id}|${tier.key}`) * n);
-    let k = wish;
-    let tries = 0;
-    while (taken[k] && tries < n) {
-      k = (k + 1) % n;
-      tries++;
-    }
-    if (tries >= n) {
-      overflow++;
-      k = wish;
-    }
-    taken[k] = 1;
-    at.set(p.id, tier.slots[k].slice());
-  }
-  return { at, overflow };
+export function wishPoint(tier, id) {
+  const rows = Array.from(new Set(tier.slots.map((s) => s[1]))).sort((a, b) => a - b);
+  if (rows.length === 0) return [TREE.cx, tier.mid ?? TREE.top];
+  const y = rows[Math.floor(hash01(`${id}|${tier.key}`) * rows.length)];
+  const share = 2 * hash01(`${id}|across`) - 1;
+  return [TREE.cx + share * Math.max(0, tier.halfAt(y) - 3), y];
+}
+
+/** Per slot, the slots right beside it (the staggered grid's neighbors). */
+function neighborsOf(slots) {
+  return slots.map(([x, y]) => {
+    const out = [];
+    slots.forEach(([u, v], k) => {
+      if ((u !== x || v !== y) && Math.abs(u - x) <= LIGHT_PITCH && Math.abs(v - y) <= LIGHT_PITCH) out.push(k);
+    });
+    return out;
+  });
 }
 
 /**
- * Who is on a tier at the end of a day, with the day each arrived there.
- *
- * @param {ReturnType<typeof buildWorld>} world
- * @param {number} t     Tier index.
- * @param {number} day
- * @returns {Array<{id: string, arrive: number}>}
+ * The free slot nearest a point (a row away counts as 1.5 columns, and each
+ * lit neighbor as a pitch more, so lights spread out rather than clump), or
+ * -1 when every slot is taken. Ties go to the earlier slot.
  */
-export function onTier(world, t, day) {
-  const out = [];
-  for (const p of world.study.participants) {
-    const status = statusOf(p, day);
-    if (placeOf(p, status, day, world.lastDay) !== 'tier') continue;
-    const it = world.info.get(p.id);
-    if (tierOn(p, it, day, world.visitTiers) !== t) continue;
-    out.push({ id: p.id, arrive: it.arrive[t] ?? day });
+function nearestFree(slots, taken, [wx, wy], near) {
+  let best = -1;
+  let bestD = Infinity;
+  for (let k = 0; k < slots.length; k++) {
+    if (taken[k] !== null) continue;
+    let d = Math.abs(slots[k][0] - wx) + 1.5 * Math.abs(slots[k][1] - wy);
+    if (near) for (const j of near[k]) if (taken[j] !== null) d += LIGHT_PITCH;
+    if (d < bestD) {
+      bestD = d;
+      best = k;
+    }
   }
-  return out;
+  return best;
+}
+
+/**
+ * Give every participant a light slot on each tier they rest on, kept for
+ * their whole stay there: a light never moves on a day nothing happened to
+ * it. Day by day, those who left a tier free their slots, then those who
+ * arrived (in the order they arrived, then by id) take the free slot nearest
+ * the point they wish for (`wishPoint`). When a tier is full, a light shares
+ * the slot nearest its wish (`shared`). Pure: it depends only on the study.
+ *
+ * @param {object} study
+ * @param {Array<object>} tiers  The laid-out tiers.
+ * @param {Map<string, {arrive: number[], visits: number[]}>} info  From `buildWorld`.
+ * @param {number} visitTiers
+ * @param {number} lastDay
+ * @returns {Map<string, {x: number, y: number, shared: boolean}>}  Keyed by `${tier}|${participant}`.
+ */
+export function slotStays(study, tiers, info, visitTiers, lastDay) {
+  const stays = new Map();
+  const holders = tiers.map(() => new Map());
+  const taken = tiers.map((t) => new Array(t.slots.length).fill(null));
+  const near = tiers.map((t) => neighborsOf(t.slots));
+  for (let d = 0; d <= lastDay; d++) {
+    const here = tiers.map(() => []);
+    for (const p of study.participants) {
+      if (d < p.screenDay || placeOf(p, statusOf(p, d), d, lastDay) !== 'tier') continue;
+      const it = info.get(p.id);
+      const t = tierOn(p, it, d, visitTiers);
+      if (t >= 0) here[t].push({ id: p.id, arrive: it.arrive[t] ?? d });
+    }
+    tiers.forEach((tier, t) => {
+      const now = new Set(here[t].map((x) => x.id));
+      for (const [id, k] of holders[t]) {
+        if (now.has(id)) continue;
+        holders[t].delete(id);
+        if (k >= 0 && taken[t][k] === id) taken[t][k] = null;
+      }
+      const fresh = here[t]
+        .filter((x) => !holders[t].has(x.id))
+        .sort((a, b) => a.arrive - b.arrive || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+      for (const { id } of fresh) {
+        const wish = wishPoint(tier, id);
+        let k = nearestFree(tier.slots, taken[t], wish, near[t]);
+        const shared = k < 0;
+        if (shared) k = nearestFree(tier.slots, new Array(tier.slots.length).fill(null), wish);
+        if (k < 0) {
+          holders[t].set(id, -1);
+          stays.set(`${t}|${id}`, { x: TREE.cx, y: tier.mid ?? TREE.top, shared: true });
+          continue;
+        }
+        holders[t].set(id, shared ? -1 : k);
+        if (!shared) taken[t][k] = id;
+        stays.set(`${t}|${id}`, { x: tier.slots[k][0], y: tier.slots[k][1], shared });
+      }
+    });
+  }
+  return stays;
 }
 
 /**
@@ -881,6 +997,7 @@ export function sceneAt(world, state) {
   const onTiers = world.tiers.map(() => []);
   const groupFill = new Map(GROUPS.map((g) => [g, 0]));
   let drift = 0;
+  let overflow = 0;
   let screenedToday = 0;
   for (const p of world.footOrder) {
     const status = state.statuses.get(p.id);
@@ -890,12 +1007,17 @@ export function sceneAt(world, state) {
     const it = world.info.get(p.id);
     const tier = tierOn(p, it, day, world.visitTiers);
     if (place === 'tier') {
-      onTiers[tier].push({ id: p.id, arrive: it.arrive[tier] ?? day });
-      people.set(p.id, { id: p.id, site: p.site, status, place, tier, x: 0, y: 0 });
+      onTiers[tier].push(p.id);
+      const stay = world.stays.get(`${tier}|${p.id}`) || { x: TREE.cx, y: world.tiers[tier].mid, shared: true };
+      if (stay.shared) overflow += 1;
+      people.set(p.id, { id: p.id, site: p.site, status, place, tier, x: stay.x, y: stay.y });
     } else if (place === 'drift') {
       const [x, y] = driftSlot(drift);
       drift += 1;
-      people.set(p.id, { id: p.id, site: p.site, status, place, tier, x, y });
+      // a flake settles a pixel off its slot, by a hash of its id, so the drift looks heaped rather than laid out
+      const jx = Math.floor(hash01(`${p.id}|drift|x`) * 3) - 1;
+      const jy = Math.floor(hash01(`${p.id}|drift|y`) * 3) - 1;
+      people.set(p.id, { id: p.id, site: p.site, status, place, tier, x: x + jx, y: y + jy });
     } else {
       const k = groupFill.get(place);
       groupFill.set(place, k + 1);
@@ -903,16 +1025,6 @@ export function sceneAt(world, state) {
       people.set(p.id, { id: p.id, site: p.site, status, place, tier, x, y });
     }
   }
-  let overflow = 0;
-  world.tiers.forEach((tier, t) => {
-    const { at, overflow: o } = assignSlots(tier, onTiers[t]);
-    overflow += o;
-    for (const [id, [x, y]] of at) {
-      const person = people.get(id);
-      person.x = x;
-      person.y = y;
-    }
-  });
   // in study order, so drawing and hit tests do not depend on the order above
   const list = world.study.participants.filter((p) => people.has(p.id)).map((p) => people.get(p.id));
 
@@ -925,7 +1037,7 @@ export function sceneAt(world, state) {
   });
   const presents = world.presents.map((pr) => {
     const count = state.counts[pr.table] || 0;
-    return { table: pr.table, count, total: state.totals[pr.table] || 0, level: presentLevel(count, world.maxTotal) };
+    return { table: pr.table, count, total: state.totals[pr.table] || 0, level: presentLevel(count, pr.total, presentDepth(pr)) };
   });
   return {
     day,
@@ -986,13 +1098,13 @@ export function rowEnd(world, entry, level = 0) {
   if (!pr) return [TREE.cx, TREE.presentTop];
   const room = Math.max(0, pr.w - 5);
   const x = pr.x + 2 + Math.floor(hash01(`${entry.table}|${entry.row}`) * (room + 1));
-  return [x, Math.max(TREE.presentTop + 3, TREE.presentBottom - 2 - level)];
+  return [x, Math.max(pr.top + 3, TREE.presentBottom - 2 - level)];
 }
 
 /**
  * A followed participant's path so far, as the tree lights it: from the
- * star through their slot on each tier they reached by the day (as it stood
- * the day they arrived; on their tier now, where they are now), and on to
+ * star through their slot on each tier they reached by the day (the slot
+ * they held there; on their tier now, where they are now), and on to
  * their flake or candle once they rest at the foot.
  *
  * @param {ReturnType<typeof buildWorld>} world
@@ -1017,22 +1129,24 @@ export function pathOf(world, scene, participantId) {
       points.push([person.x, person.y]);
       continue;
     }
-    // where they were on the tier the day they arrived (a later arrival the same day skips the tier)
-    const { at } = assignSlots(world.tiers[t], onTier(world, t, d));
-    if (at.has(participantId)) points.push(at.get(participantId));
+    // their slot while they rested on the tier (none when they passed it the day they reached it)
+    const stay = world.stays.get(`${t}|${participantId}`);
+    if (stay) points.push([stay.x, stay.y]);
   }
   if (person.place !== 'tier') points.push([person.x, person.y]);
   return { points, tiers };
 }
 
 /**
- * What a point in stage pixels hits: the nearest light, flake or candle
- * within 3 px (by the sum of the x and y distances), else the nearest
+ * What a point in stage pixels hits: the nearest light or flake within 3 px
+ * (by the sum of the x and y distances) or a candle anywhere on its body or
+ * flame (a candle's point is its foot; it is drawn 10 px up), else the nearest
  * ornament within 3 px, else the first region it falls in: a present, a
  * disposition group, the drift, the star, or a tier inside its outline.
  *
  * @param {ReturnType<typeof buildWorld>} world
- * @param {Array<{id: string, x: number, y: number}>} people  Where lights are drawn now.
+ * @param {Array<{id: string, x: number, y: number, look?: string}>} people  Where lights are drawn now;
+ *   `look` 'candle' for a candle.
  * @param {number[]} ornaments  Indexes of the ornaments hung now.
  * @param {number} x
  * @param {number} y
@@ -1043,7 +1157,14 @@ export function hitTest(world, people, ornaments, x, y) {
   let best = null;
   let bestD = 3;
   for (const p of people) {
-    const d = Math.abs(p.x - x) + Math.abs(p.y - y);
+    let d;
+    if (p.look === 'candle') {
+      // the body and flame: 3 px wide, from the foot up 10 px; the middle of the body is nearest
+      const dx = Math.abs(p.x - x);
+      d = dx <= 1.5 && y >= p.y - 10.5 && y <= p.y + 0.5 ? dx + Math.abs(p.y - 4 - y) / 8 : Infinity;
+    } else {
+      d = Math.abs(p.x - x) + Math.abs(p.y - y);
+    }
     if (d < bestD) {
       bestD = d;
       best = p;
@@ -1117,4 +1238,53 @@ export function rowsOf(world, table, participantId, day) {
   if (!index || participantId == null) return 0;
   const days = index.byPerson.get(participantId);
   return days ? countUpTo(days, day) : 0;
+}
+
+/**
+ * True when a participant has an event in an ornament on or before a day:
+ * the ornament is theirs to ring while they are followed. An ornament stands
+ * for many events, so its later events, and other participants', do not count.
+ *
+ * @param {{firstDayOf: Map<string, number>}} ornament  From `buildWorld`.
+ * @param {?string} participantId
+ * @param {number} day
+ * @returns {boolean}
+ */
+export function ornamentHas(ornament, participantId, day) {
+  if (participantId == null) return false;
+  const first = ornament.firstDayOf.get(participantId);
+  return first !== undefined && first <= day;
+}
+
+/**
+ * True when one of a participant's own events in an ornament falls on a day:
+ * the ornament twinkles for them while they are followed.
+ *
+ * @param {{daysOf: Map<string, Set<number>>}} ornament  From `buildWorld`.
+ * @param {?string} participantId
+ * @param {number} day
+ * @returns {boolean}
+ */
+export function ornamentTwinklesFor(ornament, participantId, day) {
+  if (participantId == null) return false;
+  const days = ornament.daysOf.get(participantId);
+  return Boolean(days && days.has(day));
+}
+
+/**
+ * Which hung ornaments a followed participant's view marks on a day: those
+ * that hold one of their events by the day (ringed in gold) and those with
+ * one of their own events on the day (they keep their twinkle while the rest
+ * fade). Empty when no one is followed.
+ *
+ * @param {ReturnType<typeof buildWorld>} world
+ * @param {{day: number, ornaments: number[], twinkle: number[]}} scene  From `sceneAt`.
+ * @param {?string} participantId
+ * @returns {{ringed: number[], twinkling: number[]}}  Ornament indexes.
+ */
+export function followMarks(world, scene, participantId) {
+  if (participantId == null) return { ringed: [], twinkling: [] };
+  const ringed = scene.ornaments.filter((i) => ornamentHas(world.ornaments[i], participantId, scene.day));
+  const twinkling = scene.twinkle.filter((i) => ornamentTwinklesFor(world.ornaments[i], participantId, scene.day));
+  return { ringed, twinkling };
 }

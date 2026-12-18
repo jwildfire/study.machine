@@ -30,6 +30,7 @@ import {
   rowStart,
   rowEnd,
   presentLevel,
+  presentDepth,
   pathOf,
   hitTest,
   selectFor,
@@ -51,7 +52,7 @@ export const meta = Object.freeze({ id: 'tree', name: 'Christmas tree', pixel: t
  * present, except the followed participant's, which have their own cap.
  * @type {number}
  */
-export const MAX_FALLING = 140;
+export const MAX_FALLING = 60;
 
 /**
  * The most of the followed participant's rows falling at once, on top of
@@ -82,9 +83,37 @@ export const MOVE_SECONDS = Object.freeze({ enter: 0.8, step: 0.55, flake: 1.6, 
  */
 export const FALL_SPEED = 260;
 
+/**
+ * How far the snow, the twinkles and the candle flames move for each day, in
+ * seconds of their own clock. Their clock is not the frame time: it is
+ * `day * SNOW_DAY` plus the time since the host stepped onto the day, which
+ * stops at `SNOW_DAY`. So at rest a day always draws the same picture, and
+ * while the host plays at about 7 days a second the snow falls smoothly.
+ * @type {number}
+ */
+export const SNOW_DAY = 1 / 7;
+
+/**
+ * The snow's clock for a day, `since` seconds after the host stepped onto it
+ * (see `SNOW_DAY`). Pure.
+ *
+ * @param {number} day
+ * @param {number} since  Seconds since the step; a day at rest passes `SNOW_DAY` or more.
+ * @returns {number}  Seconds.
+ */
+export function snowClock(day, since) {
+  return day * SNOW_DAY + Math.min(SNOW_DAY, Math.max(0, since));
+}
+
 /** The ornament legend's first row, and the light legend's. */
 const LEGEND = Object.freeze({ x: 400, y: 13, pitch: 9 });
-const LIGHT_LEGEND = Object.freeze({ x: 8, y: 16, pitch: 8, statuses: Object.freeze(['screening', 'enrolled', 'on-treatment']) });
+const LIGHT_LEGEND = Object.freeze({ x: 8, y: 16, pitch: 9, statuses: Object.freeze(['screening', 'enrolled', 'on-treatment']) });
+
+/** Where the caption and the legends stand: the snow and the sky's stars keep out, so their text reads. */
+const CALM = Object.freeze([
+  Object.freeze({ x: 0, y: 0, w: 100, h: LIGHT_LEGEND.y + LIGHT_LEGEND.statuses.length * LIGHT_LEGEND.pitch }),
+  Object.freeze({ x: LEGEND.x - 8, y: 0, w: TREE.width - LEGEND.x + 8, h: LEGEND.y + ORNAMENT_KINDS.length * LEGEND.pitch }),
+]);
 
 /**
  * How much faster rows and lights move when the host steps through days
@@ -252,7 +281,7 @@ export function plateSpots(world, groupLabel = (g) => (g === 'ongoing' ? 'on stu
   }
   out.push({ kind: 'group', x: DRIFT.x + DRIFT.w / 2, y: TREE.groupPlate - 3, anchor: 'c', hit: { kind: 'drift', id: 'screen-failed' }, name: 'screen failed' });
   for (const pr of world.presents) {
-    out.push({ kind: 'present', x: pr.cx, y: TREE.labelTop + pr.row * 12, anchor: 'c', hit: { kind: 'present', id: pr.table }, name: pr.label });
+    out.push({ kind: 'present', x: pr.cx, y: TREE.labelTop + pr.row * 14, anchor: 'c', hit: { kind: 'present', id: pr.table }, name: pr.label });
   }
   return out;
 }
@@ -318,7 +347,7 @@ export function mount(el, study, options = {}) {
     }
   }
   function paintBackground(g) {
-    paintStatic(g, world, palette);
+    paintStatic(g, world, palette, CALM);
     paintLegend(g, legendItems, palette);
     paintLightLegend(g, lightItems, palette);
   }
@@ -330,7 +359,7 @@ export function mount(el, study, options = {}) {
   const lightKey = h(
     'div',
     { class: 'sm-tree-key', 'aria-hidden': 'true' },
-    lightItems.map((it) => h('span', { class: 'sm-tree-key-item', style: at(it.x + 4, it.y - 3) }, statusName(it.status, palette).toLowerCase())),
+    lightItems.map((it) => h('span', { class: 'sm-tree-key-item', style: at(it.x + 7, it.y - 3) }, statusName(it.status, palette).toLowerCase())),
   );
   const legendHead = h('div', { class: 'sm-tree-legend-head', style: at(LEGEND.x - 2, 2) }, 'ornaments');
   // not a live region: it changes with every hover
@@ -386,7 +415,7 @@ export function mount(el, study, options = {}) {
   let destroyed = false;
   let frameId = null;
   let lastT = null;
-  let clockT = 0; // the clock of the latest frame, in seconds: snow and twinkle phases come from it
+  let sinceStep = SNOW_DAY; // seconds since the host stepped onto the day, for the snow's clock; at rest from the start
   /** @type {Map<string, {x: number, y: number, moves: Array<object>, look: string}>} */
   let actors = new Map();
   let falling = [];
@@ -431,6 +460,7 @@ export function mount(el, study, options = {}) {
   function paint() {
     if (!canPaint || destroyed) return;
     if (typeof ctx.setTransform === 'function') ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1; // every paint starts from the same state, so a day at rest draws the same
     if (typeof ctx.clearRect === 'function') ctx.clearRect(0, 0, TREE.width, TREE.height);
     if (bg && typeof ctx.drawImage === 'function') ctx.drawImage(bg, 0, 0);
     else paintBackground(ctx);
@@ -446,7 +476,7 @@ export function mount(el, study, options = {}) {
       world,
       {
         scene,
-        t: motion ? clockT : 0,
+        t: motion ? snowClock(day, sinceStep) : 0,
         moving: motion,
         people: peopleNow(),
         rows,
@@ -457,6 +487,7 @@ export function mount(el, study, options = {}) {
         follow: followId,
         path,
         hover: hoverBox,
+        calm: CALM,
       },
       palette,
     );
@@ -636,21 +667,26 @@ export function mount(el, study, options = {}) {
   }
   stage.root.addEventListener('keydown', onKey);
 
-  // --- motion: while mounted with motion, frames run all the time, so the snow falls and the lights twinkle
+  // --- motion: frames run only while something moves; then the picture rests on the day's own moment
+  function busy() {
+    if (falling.length > 0 || pop.size > 0 || landed.size > 0 || starGlow > 0 || sinceStep < SNOW_DAY) return true;
+    for (const a of actors.values()) if (a.moves.length > 0) return true;
+    return false;
+  }
   function stopFrames() {
     if (frameId !== null) caf(frameId);
     frameId = null;
     lastT = null;
   }
   function startFrames() {
-    if (frameId === null && motion && !destroyed) frameId = raf(frame);
+    if (frameId === null && motion && !destroyed && busy()) frameId = raf(frame);
   }
   function frame(ts) {
     frameId = null;
     if (destroyed) return;
     const dt = lastT === null ? 0 : Math.min(0.1, Math.max(0, (ts - lastT) / 1000));
     lastT = ts;
-    clockT = ts / 1000;
+    sinceStep = Math.min(SNOW_DAY, sinceStep + dt);
     if (stepsSinceFrame > 0) {
       // days stepped since the last frame that saw a step, over the time between them
       if (lastStepT !== null && ts > lastStepT) {
@@ -709,7 +745,9 @@ export function mount(el, study, options = {}) {
       if (shown && shown.kind === 'present') showCard(shown, cardSpot, Boolean(pinned));
     }
     paint();
-    if (!destroyed) frameId = raf(frame);
+    if (destroyed) return;
+    if (busy()) frameId = raf(frame);
+    else lastT = null; // at rest: the next step starts its frames afresh
   }
 
   /** Queue a move for a light, from where its last move ends. */
@@ -760,7 +798,8 @@ export function mount(el, study, options = {}) {
         ay = person.y;
       }
       const have = Math.max(0, (now.presents.find((x) => x.table === entry.table) || { count: 0 }).count - (inFlight.get(entry.table) || 0) - 1);
-      const [bx, by] = rowEnd(world, entry, presentLevel(have, world.maxTotal));
+      const geo = world.presentByTable.get(entry.table);
+      const [bx, by] = rowEnd(world, entry, geo ? presentLevel(have, geo.total, presentDepth(geo)) : 0);
       const dist = Math.abs(by - ay) + Math.abs(bx - ax);
       falling.push({ entry, ax, ay, bx, by, u: -Math.min(0.9, i * 0.02), dur: MOVE_SECONDS.fall + dist / FALL_SPEED, wobble: hash01(`${entry.table}|${entry.row}|w`) * 6 });
       inFlight.set(entry.table, (inFlight.get(entry.table) || 0) + 1);
@@ -788,6 +827,11 @@ export function mount(el, study, options = {}) {
       const next = replay.clampDay(d);
       const prev = day;
       const gap = next - prev;
+      if (gap === 0) {
+        // the same day again: nothing changes, and nothing in flight is dropped
+        render();
+        return;
+      }
       if (gap >= 1 && gap <= MAX_STEP_DAYS && motion) {
         // a small step forward plays each day in turn, so nothing in flight is lost
         for (let k = prev + 1; k <= next; k++) {
@@ -798,11 +842,13 @@ export function mount(el, study, options = {}) {
           stepForward(before, scene, k);
         }
         stepsSinceFrame += gap;
+        sinceStep = 0;
       } else {
         day = next;
         state = replay.at(day);
         scene = sceneAt(world, state);
         placeAtRest();
+        sinceStep = SNOW_DAY;
         stepsSinceFrame = 0;
         lastStepT = null;
         pace = 0;

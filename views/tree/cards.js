@@ -215,7 +215,9 @@ export function cardModel(world, state, scene, hit, options = {}) {
       const latest = latestRow(world, hit.id, day);
       if (latest) {
         const pairs = latest.columns.slice(0, ROW_COLUMNS).map((c, i) => [c, cellText(latest.values[i])]);
-        row = { caption: `latest row, entered ${dayText(study, latest.day)}`, pairs, more: Math.max(0, latest.columns.length - ROW_COLUMNS) };
+        // rows entered this day may still be falling: then the latest row is said to be on its way
+        const still = arriving > 0 && latest.day === day ? ', still falling' : '';
+        row = { caption: `latest row, entered ${dayText(study, latest.day)}${still}`, pairs, more: Math.max(0, latest.columns.length - ROW_COLUMNS) };
       } else {
         lines.push(['', 'No rows yet.']);
       }
