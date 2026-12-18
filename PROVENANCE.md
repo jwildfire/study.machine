@@ -111,7 +111,7 @@ study object and the replay.
 design sketch made by the same project, and contains no third-party code. The sketch's made-up
 study, its invented row values and lists of terms, its workflow notes and its page chrome were
 not carried over; the view reads only the study object and the replay, and its station texts
-were written fresh.
+were rewritten in general terms.
 
 ## The vendored datasim study (`vendor/datasim/0.1.0/`)
 

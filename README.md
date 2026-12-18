@@ -150,7 +150,9 @@ the study object and `createReplay(study)`.
 - Participants are dots in their status colors. They appear on the day they are screened, ride
   through the stops of that day's events, and rest in a yard or, from the day their outcome is
   final, in its terminus. Where they rest comes from the participant record (`outcome`, `endDay`)
-  and their status only.
+  and their status only. A terminus holds 96 dots, the screening yard 49 and the on-study yard
+  108 (datasim's busiest are 56, 18 and 63). Past that, extra dots share the last slot: the
+  counts stay right, but only the first of them can be clicked.
 - Stations, by event type (datasim's type, else the palette's lane name): `study`; `site`;
   `participant`; screening for `screening`, `ie`, `baseline` and visits before the enrollment day;
   enrollment for `enrollment` and `randomization`; visits for later visits; labs for `lab_panel`,
@@ -161,17 +163,23 @@ the study object and `createReplay(study)`.
   Only trunk and branch events move a dot; labs, medications and data events do not.
 - The database: a conveyor and one platform per raw table (23 for datasim), labeled by the table
   name without `Raw_`, shortened past 12 characters (the full name is in the card and the
-  accessible label). Every row drops as a ticket from the station that wrote it onto its
-  platform on the day it enters the study (the table's `dayColumn` date, else its event's day).
+  accessible label). Labels stand in one row when they all fit, else on two rows, the lower row
+  hanging from its platforms by a thin leader. Every row drops as a ticket from the station that
+  wrote it onto its platform on the day it enters the study (the table's `dayColumn` date, else
+  its event's day).
   Platforms fill by the log of their rows against the largest table.
 - `setDay` places everything at rest for that day, in any order. When the host steps forward by
   one to three days, each day's rides and tickets animate in turn, unless motion is reduced. At
   most 140 tickets travel at once (plus 40 of the followed participant's), shared fairly across
-  stations and tables; the rest go straight onto their platforms, and platform labels count the
-  rows that have landed. Rides and tickets speed up when the host steps quickly. The animation
+  stations and tables; the rest go straight onto their platforms, and platform labels and cards
+  count the rows that have landed. A ticket aims at its stack as it stands when it turns down onto
+  the platform. A station pulses when a dot reaches it (stations that only write rows pulse on
+  the day's step), a stack's top sparkles as a ticket lands, and a bar lights under the lamps
+  when a site opens. Rides and tickets speed up when the host steps quickly. The animation
   frames stop when nothing moves.
-- `follow` fades the map and everyone else, rings the participant in yellow, lights their route
-  so far from their real events, and frames their tickets.
+- `follow` fades the lines and everyone else (the yards and termini stay dark), rings the
+  participant in yellow, lights their route so far from their real events, and frames their
+  tickets while they are followed.
 - Clicking a dot sends `participant`, a lamp `site` and a platform `table`. Stations, yards and
   termini show a card only. Hover cards and pinned cards sit inside the stage; Escape closes a
   pinned card. The labels over the canvas are buttons, so the keyboard reaches the same cards and
