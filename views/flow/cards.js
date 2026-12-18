@@ -133,6 +133,7 @@ export function cardModel(world, state, scene, hit, options = {}) {
       if (pl.visit) {
         const last = pl.visit === world.columns && world.mostVisits > world.columns;
         lines.push(['', last ? PLACE_TEXT.visitLast : PLACE_TEXT.visit]);
+        if (!pl.name.startsWith('Visit ')) lines.push(['visit since enrolling', String(pl.visit)]);
       } else {
         lines.push(['', PLACE_TEXT[pl.key]]);
       }

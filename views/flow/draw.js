@@ -9,7 +9,7 @@
  */
 
 import { statusColor, statusName, tableColor } from '../../core/palette.js';
-import { FIG, LAYOUT, OUTCOME_BLOCKS, curvePath, linkCurve } from './world.js';
+import { FIG, LAYOUT, OUTCOME_BLOCKS, TEXT, curvePath, linkCurve } from './world.js';
 import { blockName } from './cards.js';
 
 /** Label kinds (the part of a label id before the first colon) and the groups they are drawn in. */
@@ -29,12 +29,13 @@ const LABEL_GROUP = Object.freeze({
 function textClass(kind, size) {
   if (kind.endsWith('count')) return 'sm-flow-text-count';
   if (kind === 'barmine') return 'sm-flow-text-mine';
-  return size >= 11 ? 'sm-flow-text-heading' : size >= 10 ? 'sm-flow-text-name' : 'sm-flow-text-small';
+  return size >= TEXT.heading ? 'sm-flow-text-heading' : size >= TEXT.name ? 'sm-flow-text-name' : 'sm-flow-text-small';
 }
 
 /**
  * The SVG path of the track: along the spine from the first place to the
- * end of the track, and up into the disposition block.
+ * end of the track, and a riser there past every disposition block, from
+ * the first to the last (the lower blocks can sit below the spine).
  *
  * @param {object} world  From `buildWorld`.
  * @returns {string}
@@ -42,7 +43,8 @@ function textClass(kind, size) {
 export function trackPath(world) {
   const S = LAYOUT.spine;
   const top = world.blocks.get(OUTCOME_BLOCKS[0]).y + 9;
-  return `M${world.firstX},${S}H${LAYOUT.trackEnd}V${top}`;
+  const bottom = Math.max(S, world.blocks.get(OUTCOME_BLOCKS[OUTCOME_BLOCKS.length - 1]).y + 9);
+  return `M${world.firstX},${S}H${LAYOUT.trackEnd}M${LAYOUT.trackEnd},${top}V${bottom}`;
 }
 
 /**
@@ -145,7 +147,7 @@ export function buildFigure(svg, world, palette) {
     g.appendChild(mine);
     g.appendChild(snap);
     if (b.row === 1) {
-      g.appendChild(svg('line', { class: 'sm-flow-leader', x1: b.cx, x2: b.cx, y1: L.barName - 6, y2: L.barName + 12 - 9 }));
+      g.appendChild(svg('line', { class: 'sm-flow-leader', x1: b.cx, x2: b.cx, y1: L.barName - 6, y2: L.barName + L.barNameStep - TEXT.bar }));
     }
     bars.set(b.table, { g, bar, mine, snap, count: null, mineText: null });
   }
@@ -171,9 +173,10 @@ export function buildFigure(svg, world, palette) {
     texts.get(`blockname:${k}`).textContent = o.name;
   }
   for (const [k, o] of nodes) o.count = texts.get(`nodecount:${k}`);
+  // a bar's count labels are left out when the bars are too narrow for them
   for (const [k, o] of bars) {
-    o.count = texts.get(`barcount:${k}`);
-    o.mineText = texts.get(`barmine:${k}`);
+    o.count = texts.get(`barcount:${k}`) || null;
+    o.mineText = texts.get(`barmine:${k}`) || null;
   }
 
   // --- the cumulative strip

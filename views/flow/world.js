@@ -27,7 +27,8 @@ export const FIG = Object.freeze({ width: 960, height: 600 });
  * - `spine`: the track the places sit on; `placeCount`, `placeName`: the labels under it.
  * - `bracket`, `visitsLabel`, `visitsAnchor`: the bracket under the visit columns.
  * - `passLabel`, `node`, `nodeCount`, `nodeName`, `nodeAnchor`: the row of pass-through nodes.
- * - `barLabel`, `barTop`, `barBase`, `barCount`, `barMine`, `barName`: the table bars.
+ * - `barLabel`, `barTop`, `barBase`, `barCount`, `barMine`, `barName`: the table bars;
+ *   `barNameStep`: how far the second row of bar names sits below the first.
  * - `stripTitle`, `stripTop`, `stripBottom`, `stripTicks`: the cumulative strip.
  * - `spineX0`, `spineX1`: where the first and the last place may stand.
  * - `trackEnd`: where the track turns up into the disposition block.
@@ -37,27 +38,28 @@ export const FIG = Object.freeze({ width: 960, height: 600 });
 export const LAYOUT = Object.freeze({
   title: 14,
   gridTop: 26,
-  spine: 184,
-  placeCount: 197,
-  placeName: 209,
-  bracket: 226,
-  visitsLabel: 238,
-  visitsAnchor: 242,
-  passLabel: 252,
-  node: 266,
-  nodeCount: 284,
-  nodeName: 296,
-  nodeAnchor: 301,
-  barLabel: 324,
-  barTop: 338,
+  spine: 120,
+  placeCount: 134,
+  placeName: 147,
+  bracket: 170,
+  visitsLabel: 182,
+  visitsAnchor: 186,
+  passLabel: 204,
+  node: 218,
+  nodeCount: 236,
+  nodeName: 249,
+  nodeAnchor: 255,
+  barLabel: 332,
+  barTop: 346,
   barBase: 436,
-  barCount: 448,
-  barMine: 459,
-  barName: 471,
-  stripTitle: 498,
-  stripTop: 506,
+  barCount: 449,
+  barMine: 461,
+  barName: 473,
+  barNameStep: 13,
+  stripTitle: 500,
+  stripTop: 508,
   stripBottom: 556,
-  stripTicks: 569,
+  stripTicks: 570,
   stripX0: 136,
   stripX1: 948,
   spineX0: 40,
@@ -66,11 +68,25 @@ export const LAYOUT = Object.freeze({
   dispX0: 724,
   dispX1: 952,
   dispTop: 6,
-  dispBottom: 212,
+  dispBottom: 198,
 });
 
-/** Label sizes, in stage units: section headings, names and counts, small notes. */
-export const TEXT = Object.freeze({ heading: 11, name: 10, small: 9 });
+/**
+ * Label sizes, in stage units: section headings, names and counts, small
+ * notes and bar counts, and the table names under the bars.
+ * @type {Readonly<{heading: number, name: number, small: number, bar: number}>}
+ */
+export const TEXT = Object.freeze({ heading: 12, name: 11, small: 10, bar: 9.5 });
+
+/** Line spacing of a two-line place name, in stage units. */
+const NAME_LINE = 12;
+
+/**
+ * The share of a visit column's visits one name from the data must cover
+ * for the column to take that name.
+ * @type {number}
+ */
+export const VISIT_NAME_SHARE = 0.9;
 
 /**
  * The most visit columns on the spine. A participant's visits past the last
@@ -310,15 +326,67 @@ export function visitsAfterEnrollment(study) {
 
 /**
  * A raw table's name as short as its bar label needs: datasim's `Raw_`
- * prefix dropped, and names over 11 characters cut to 10 and a dot.
+ * prefix dropped, and a name longer than `most` characters cut to one less
+ * and a dot. Below 2 characters of room there is no label at all.
  *
  * @param {string} name
+ * @param {number} [most=11]  The most characters the label may have.
  * @returns {string}
  */
-export function barLabel(name) {
+export function barLabel(name, most = 11) {
   const s = String(name);
   const short = s.startsWith('Raw_') && s.length > 4 ? s.slice(4) : s;
-  return short.length > 11 ? short.slice(0, 10) + '.' : short;
+  if (most < 2) return '';
+  return short.length > most ? short.slice(0, most - 1) + '.' : short;
+}
+
+/**
+ * A name on at most two lines of at most `most` characters each, broken
+ * between words; what does not fit is cut with a dot.
+ *
+ * @param {string} text
+ * @param {number} most  Characters a line.
+ * @returns {string[]}  One or two lines.
+ */
+export function nameLines(text, most) {
+  const cut = (t) => (t.length > most ? t.slice(0, Math.max(1, most - 1)) + '.' : t);
+  const words = String(text).trim().split(/\s+/);
+  const lines = [];
+  for (const w of words) {
+    const last = lines.length ? lines[lines.length - 1] : null;
+    if (last !== null && (last + ' ' + w).length <= most) lines[lines.length - 1] = last + ' ' + w;
+    else if (lines.length < 2) lines.push(w);
+    else lines[1] = lines[1] + ' ' + w;
+  }
+  return lines.map(cut);
+}
+
+/**
+ * The name a visit column goes by: the data's own name for its visits when
+ * one name covers at least `VISIT_NAME_SHARE` of them and is not simply
+ * "Visit k", else "Visit k" ("Visit k+" for a last column that holds later
+ * visits too).
+ *
+ * @param {number} k  The column, from 1.
+ * @param {?Map<string, number>} names  The data's names for the column's visits, with counts.
+ * @param {boolean} more  True when the column also holds visits past it.
+ * @returns {string}
+ */
+export function visitColumnName(k, names, more) {
+  if (more) return `Visit ${k}+`;
+  let top = null;
+  let most = 0;
+  let all = 0;
+  for (const [n, c] of names || []) {
+    all += c;
+    if (c > most) {
+      most = c;
+      top = n;
+    }
+  }
+  if (top === null || most < VISIT_NAME_SHARE * all) return `Visit ${k}`;
+  const plain = top.trim().replace(/\s+/g, ' ');
+  return plain.toLowerCase() === `visit ${k}` || plain === '' ? `Visit ${k}` : plain;
 }
 
 /**
@@ -457,6 +525,32 @@ export function buildWorld(study) {
   const visitColumn = new Map();
   for (const list of visits.values()) list.forEach((v, i) => visitColumn.set(v.id, Math.min(i + 1, columns)));
 
+  // the names visit columns go by in the data, per column, from the one table
+  // whose rows name the most visits (a visit table, where there is one)
+  let visitNames = new Map();
+  let bestNamed = 0;
+  for (const name of Object.keys(study.tables).sort()) {
+    const t = study.tables[name];
+    const nc = VISIT_NAME_COLUMNS.map((c) => t.columns.indexOf(c)).find((i) => i >= 0);
+    if (nc === undefined) continue;
+    const col = t.columns.indexOf(t.eventIdColumn);
+    const found = new Map();
+    let named = 0;
+    for (const r of t.rows) {
+      const k = visitColumn.get(r[col]);
+      if (!k || r[nc] == null || r[nc] === '') continue;
+      if (!found.has(k)) found.set(k, new Map());
+      const m = found.get(k);
+      const v = String(r[nc]);
+      m.set(v, (m.get(v) || 0) + 1);
+      named += 1;
+    }
+    if (named > bestNamed) {
+      bestNamed = named;
+      visitNames = found;
+    }
+  }
+
   const placeKeys = ['pool', 'screening', 'enrollment'];
   for (let k = 1; k <= columns; k++) placeKeys.push(`v${k}`);
   const step = Math.min(80, (L.spineX1 - L.spineX0) / Math.max(1, placeKeys.length - 1));
@@ -477,29 +571,35 @@ export function buildWorld(study) {
   }
 
   const spineCols = (p) => Math.max(2, Math.floor((step - 10) / p) + 1);
+  const xOf = (i) => Math.round((L.spineX0 + i * step) * 10) / 10;
+  // the last place's grid stays left of the track's riser
+  const lastRoom = L.trackEnd - 4 - xOf(placeKeys.length - 1);
+  const colsOf = (key, p) => {
+    const c = spineCols(p);
+    if (key !== placeKeys[placeKeys.length - 1]) return c;
+    return Math.max(1, Math.min(c, Math.floor((2 * (lastRoom - Math.min(2.9, p * 0.4))) / p) + 1));
+  };
   const gridBottom = L.spine - 9;
-  const pitch = bestPitch(7.5, 2.5, (p) => {
-    const cols = spineCols(p);
-    const rows = Math.max(...placeKeys.map((k) => Math.ceil(Math.max(1, maxAt.get(k)) / cols)));
-    return gridBottom - (rows - 1) * p >= L.gridTop;
-  });
-  const cols = spineCols(pitch);
-  const spineCap = cols * (Math.floor((gridBottom - L.gridTop) / pitch) + 1);
+  const gridRows = (p) => Math.floor((gridBottom - L.gridTop) / p) + 1;
+  const pitch = bestPitch(7.5, 2.5, (p) => placeKeys.every((k) => Math.ceil(Math.max(1, maxAt.get(k)) / colsOf(k, p)) <= gridRows(p)));
   const radius = Math.min(2.9, pitch * 0.4);
 
-  const visitName = (k) => (k === columns && mostVisits > columns ? `Visit ${k}+` : `Visit ${k}`);
+  const nameChars = Math.max(4, Math.floor((step - 6) / (TEXT.name * 0.6)));
   const PLACE_NAMES = { pool: ['Not yet', 'screened'], screening: ['Screening'], enrollment: ['Enrollment'] };
   const places = new Map();
   label('title', 'Participants, where they rest now', 8, L.title, TEXT.heading, 'start');
   placeKeys.forEach((key, i) => {
-    const x = Math.round((L.spineX0 + i * step) * 10) / 10;
-    const names = PLACE_NAMES[key] || [visitName(Number(key.slice(1)))];
-    const grid = { x0: x - ((cols - 1) / 2) * pitch, y0: gridBottom, cols, pitch, up: true, cap: spineCap };
-    const nameBottom = L.placeName + (names.length - 1) * 11;
+    const x = xOf(i);
+    const k = key.startsWith('v') ? Number(key.slice(1)) : 0;
+    const full = k ? visitColumnName(k, visitNames.get(k), k === columns && mostVisits > columns) : null;
+    const names = PLACE_NAMES[key] || nameLines(full, nameChars);
+    const cols = colsOf(key, pitch);
+    const grid = { x0: x - ((cols - 1) / 2) * pitch, y0: gridBottom, cols, pitch, up: true, cap: cols * gridRows(pitch) };
+    const nameBottom = L.placeName + (names.length - 1) * NAME_LINE;
     const place = {
       key,
-      name: names.join(' '),
-      visit: key.startsWith('v') ? Number(key.slice(1)) : 0,
+      name: full ?? names.join(' '),
+      visit: k,
       x,
       grid,
       radius,
@@ -508,7 +608,7 @@ export function buildWorld(study) {
       count: label(`placecount:${key}`, '', x, L.placeCount, TEXT.name, 'middle', { maxText: fmt(maxAt.get(key)) }),
       maxHere: maxAt.get(key),
     };
-    names.forEach((n, j) => label(`placename:${key}:${j}`, n, x, L.placeName + j * 11, TEXT.name));
+    names.forEach((n, j) => label(`placename:${key}:${j}`, n, x, L.placeName + j * NAME_LINE, TEXT.name));
     places.set(key, place);
   });
   const firstX = places.get('pool').x;
@@ -676,8 +776,11 @@ export function buildWorld(study) {
   const pitchB = n ? Math.min(60, (FIG.width - 16) / n) : 0;
   const barW = Math.max(4, Math.min(24, pitchB - 12));
   const startB = (FIG.width - pitchB * n) / 2;
-  const names = ordered.map(barLabel);
-  const oneRow = names.every((s) => textWidth(s, TEXT.small) <= pitchB - 4);
+  // one row when every name fits; else two rows, each name cut to the room two rows give it
+  const oneRow = ordered.every((t) => textWidth(barLabel(t), TEXT.bar) <= pitchB - 4);
+  const names = ordered.map((t) => (oneRow ? barLabel(t) : barLabel(t, Math.floor((2 * pitchB - 6) / (TEXT.bar * 0.6)))));
+  // counts only when the largest fits its bar's width; the cards still give every count
+  const countsFit = textWidth(fmt(maxTotal), TEXT.small) <= pitchB - 2;
   label('bars', 'Rows in each raw table', 8, L.barLabel, TEXT.heading, 'start');
   const bars = ordered.map((table, i) => {
     const cx = Math.round((startB + i * pitchB + pitchB / 2) * 10) / 10;
@@ -691,10 +794,10 @@ export function buildWorld(study) {
       w: barW,
       row,
       intake: [cx, L.barTop - 2],
-      hit: { x: cx - pitchB / 2 + 1, y: L.barTop - 4, w: pitchB - 2, h: L.barName + 12 * row + 4 - (L.barTop - 4) },
-      count: label(`barcount:${table}`, '', cx, L.barCount, TEXT.small, 'middle', { maxText: fmt(total) }),
-      mine: label(`barmine:${table}`, '', cx, L.barMine, TEXT.small, 'middle', { maxText: fmt(total) }),
-      nameLabel: label(`barname:${table}`, names[i], cx, L.barName + 12 * row, TEXT.small),
+      hit: { x: cx - pitchB / 2 + 1, y: L.barTop - 4, w: pitchB - 2, h: L.barName + L.barNameStep * row + 4 - (L.barTop - 4) },
+      count: countsFit ? label(`barcount:${table}`, '', cx, L.barCount, TEXT.small, 'middle', { maxText: fmt(total) }) : null,
+      mine: countsFit ? label(`barmine:${table}`, '', cx, L.barMine, TEXT.small, 'middle', { maxText: fmt(total) }) : null,
+      nameLabel: names[i] ? label(`barname:${table}`, names[i], cx, L.barName + L.barNameStep * row, TEXT.bar) : null,
       total,
     };
   });
@@ -744,32 +847,6 @@ export function buildWorld(study) {
   const blockOrder = study.participants
     .slice()
     .sort((a, b) => (a.endDay ?? Infinity) - (b.endDay ?? Infinity) || a.screenDay - b.screenDay || byId(a, b));
-
-  // the names visit columns go by in the data, per column, from the one table
-  // whose rows name the most visits (a visit table, where there is one)
-  let visitNames = new Map();
-  let bestNamed = 0;
-  for (const name of tableNames.slice().sort()) {
-    const t = study.tables[name];
-    const nc = VISIT_NAME_COLUMNS.map((c) => t.columns.indexOf(c)).find((i) => i >= 0);
-    if (nc === undefined) continue;
-    const col = t.columns.indexOf(t.eventIdColumn);
-    const found = new Map();
-    let named = 0;
-    for (const r of t.rows) {
-      const k = visitColumn.get(r[col]);
-      if (!k || r[nc] == null || r[nc] === '') continue;
-      if (!found.has(k)) found.set(k, new Map());
-      const m = found.get(k);
-      const v = String(r[nc]);
-      m.set(v, (m.get(v) || 0) + 1);
-      named += 1;
-    }
-    if (named > bestNamed) {
-      bestNamed = named;
-      visitNames = found;
-    }
-  }
 
   return {
     study,

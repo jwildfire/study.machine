@@ -39,6 +39,7 @@ import {
   moveBetween,
   alongPolyline,
   routeOf,
+  trackPoint,
   latestRow,
   rowsOf,
   fairOrder,
@@ -46,8 +47,12 @@ import {
   ghostsFor,
   hash01,
   fmt,
+  TEXT,
+  nameLines,
+  visitColumnName,
 } from '../views/flow/world.js';
 import { cardModel, cardNodes, PLACE_TEXT, NODE_TEXT } from '../views/flow/cards.js';
+import { trackPath } from '../views/flow/draw.js';
 import { VIEWS } from '../views/index.js';
 import { tinyStudy } from './fixtures/tiny-study.js';
 import { createFakeDocument } from './helpers/fake-dom.js';
@@ -716,7 +721,7 @@ test('circles take their status colors, bars their table colors; follow fades th
   assert.equal(m.chart.hasClass('sm-flow-following'), true);
   assert.ok(m.circle('S0014').hasClass('sm-flow-me'));
   assert.equal(m.host.byClass('sm-flow-me').length, 1);
-  assert.match(route.getAttribute('d'), /^M40,184L/);
+  assert.match(route.getAttribute('d'), new RegExp(`^M40,${LAYOUT.spine}L`));
   const r = routeOf(datasimWorld, 'S0014', 200);
   assert.equal(m.host.byClass('sm-flow-spur').length, r.spurs.length);
   assert.equal(m.host.byClass('sm-flow-theirs').length, r.spurs.length);
@@ -978,4 +983,81 @@ test('while marks fly, a table card counts, shares and shows only the rows that 
   assert.deepEqual(two.row.pairs.map((x) => x[1]), want.values.slice(0, 12).map((v) => (v == null ? '' : String(v))));
   const index = datasimWorld.tableRows.get(table);
   assert.deepEqual(want.values, t.rows[index.rows[all - 3]]);
+});
+
+test('the layout leaves room between the event nodes and the bars, and keeps text readable', () => {
+  // the links from the node row fan down over a band, not a sliver
+  assert.ok(LAYOUT.barTop - LAYOUT.nodeAnchor >= 80, `${LAYOUT.barTop - LAYOUT.nodeAnchor} units from the node anchors to the bars`);
+  assert.ok(LAYOUT.spine <= 130, 'the spine sits high');
+  assert.ok(LAYOUT.dispBottom < LAYOUT.node - 12, 'the disposition blocks end above the node row');
+  assert.ok(TEXT.name >= 11 && TEXT.small >= 10 && TEXT.heading >= 12 && TEXT.bar >= 9.5);
+  // datasim's pool still fits everyone at the full pitch
+  assert.equal(datasimWorld.places.get('pool').grid.pitch, 7.5);
+  assert.ok(datasimWorld.places.get('pool').grid.cap >= datasim.participants.length);
+});
+
+test('every place\'s grid, filled to its cap, stays left of the track\'s riser and clear of the disposition blocks', () => {
+  const many = tinyStudy();
+  const p = many.participants.find((x) => x.outcome === 'ongoing' && x.enrollDay != null);
+  for (let k = 0; k < 12; k++) many.events.push({ id: `XV${k}`, parent: null, type: 'visit', workflow: 'visit', day: p.enrollDay + k, participant: p.id, site: p.site });
+  for (const [name, world] of [['datasim', datasimWorld], ['fixture', fixtureWorld], ['many visits', buildWorld(many)]]) {
+    for (const pl of world.places.values()) {
+      const box = gridBox(pl.grid, pl.radius, pl.grid.cap);
+      assert.ok(box.x1 <= LAYOUT.trackEnd - 4, `${name}: ${pl.key} reaches x ${box.x1}`);
+      for (const b of world.blocks.values()) assert.ok(box.x1 < b.hit.x, `${name}: ${pl.key} and block ${b.key}`);
+    }
+  }
+});
+
+test('a visit column takes the data\'s own name for its visits when one name covers nine in ten', () => {
+  const names = datasimWorld.placeKeys.filter((k) => k.startsWith('v')).map((k) => datasimWorld.places.get(k).name);
+  assert.deepEqual(names, ['Visit 1', 'Visit 2', 'Visit 3', 'Visit 4', 'Visit 5', 'End of Treatment', 'Follow-up']);
+  assert.deepEqual(['v1', 'v2', 'v3'].map((k) => fixtureWorld.places.get(k).name), ['Visit 1', 'Visit 2', 'End of Treatment']);
+  // the long name breaks over two lines, inside its column
+  const lines = datasimWorld.labels.filter((l) => l.id.startsWith('placename:v6:')).map((l) => l.text);
+  assert.deepEqual(lines, ['End of', 'Treatment']);
+  assert.equal(visitColumnName(5, new Map([['VISIT 5', 61], ['End of Treatment', 3]]), false), 'Visit 5');
+  assert.equal(visitColumnName(2, new Map([['Week 4', 8], ['Week 5', 2]]), false), 'Visit 2', 'no name covers nine in ten');
+  assert.equal(visitColumnName(2, new Map([['Week 4', 9], ['Week 5', 1]]), false), 'Week 4');
+  assert.equal(visitColumnName(8, new Map([['Week 4', 9]]), true), 'Visit 8+');
+  assert.equal(visitColumnName(3, null, false), 'Visit 3');
+  assert.deepEqual(nameLines('End of Treatment', 10), ['End of', 'Treatment']);
+  assert.deepEqual(nameLines('Unscheduled visit number nine', 10), ['Unschedul.', 'visit num.']);
+  // the card still says which visit since enrolling the column is
+  const state = datasimReplay.at(300);
+  const model = cardModel(datasimWorld, state, sceneAt(datasimWorld, state), { kind: 'place', id: 'v6' });
+  assert.equal(model.title, 'End of Treatment');
+  assert.match(model.lines.map((l) => l.join(' ')).join('\n'), /visit since enrolling 6/);
+});
+
+test('bar names use the room two rows give them, and many tables drop counts rather than overlap', () => {
+  const label = (t) => datasimWorld.barByTable.get(t).label;
+  assert.equal(label('Raw_Randomization'), 'Randomization');
+  assert.equal(label('Raw_OverallResponse'), 'OverallRespo.');
+  assert.equal(barLabel('Raw_OverallResponse', 13), 'OverallRespo.');
+  assert.equal(barLabel('Raw_AE', 1), '');
+  const s = fromDatasimPrebuilt(prebuilt);
+  for (let i = 0; i < 40; i++) s.tables[`Raw_EXTRA${i}_SOMETHING`] = { ...s.tables.Raw_VS, rows: s.tables.Raw_VS.rows.slice(0, 5) };
+  const w = buildWorld(s);
+  assert.equal(w.bars.length, 63);
+  const boxes = w.labels.map((l) => ({ l, b: labelBox(l) }));
+  for (let i = 0; i < boxes.length; i++) {
+    for (let j = i + 1; j < boxes.length; j++) assert.ok(!overlaps(boxes[i].b, boxes[j].b), `${boxes[i].l.id} and ${boxes[j].l.id} overlap`);
+  }
+  assert.ok(w.bars.every((b) => b.count === null && b.mine === null), 'no counts under bars this narrow');
+  const m = mounted(s);
+  m.handle.setDay(200);
+  m.over(m.target('Table Raw_AE:'));
+  assert.match(card(m.host).textContent, /rows: /, 'the card still gives the count');
+  m.handle.destroy();
+});
+
+test('the track\'s riser reaches every disposition block, above and below the spine', () => {
+  const d = trackPath(datasimWorld);
+  const m = d.match(/M[\d.]+,[\d.]+H([\d.]+)M([\d.]+),([\d.]+)V([\d.]+)/);
+  assert.ok(m, d);
+  assert.equal(Number(m[1]), LAYOUT.trackEnd);
+  const ys = OUTCOME_BLOCKS.map((o) => trackPoint(datasimWorld, o)[1]);
+  assert.equal(Number(m[3]), Math.min(...ys));
+  assert.equal(Number(m[4]), Math.max(LAYOUT.spine, ...ys));
 });

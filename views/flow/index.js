@@ -225,12 +225,12 @@ export function mount(el, study, options = {}) {
       const hgt = barHeight(landed, world.maxTotal);
       o.bar.setAttribute('y', at1(LAYOUT.barBase - hgt));
       o.bar.setAttribute('height', at1(hgt));
-      o.count.textContent = fmt(landed);
+      if (o.count) o.count.textContent = fmt(landed);
       const theirs = followId !== null ? Math.min(landed, rowsOf(world, b.table, followId, day)) : 0;
       const mh = theirs > 0 ? Math.max(1.5, barHeight(theirs, world.maxTotal)) : 0;
       o.mine.setAttribute('y', at1(LAYOUT.barBase - mh));
       o.mine.setAttribute('height', at1(mh));
-      o.mineText.textContent = theirs > 0 ? fmt(theirs) : '';
+      if (o.mineText) o.mineText.textContent = theirs > 0 ? fmt(theirs) : '';
       toggleClass(o.g, 'sm-flow-has-mine', theirs > 0);
       if (b.snap != null) {
         const sy = at1(LAYOUT.barBase - barHeight(b.snap, world.maxTotal));
