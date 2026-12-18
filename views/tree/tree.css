@@ -1,0 +1,197 @@
+/* The Christmas tree view. The host page links this file next to core/stage.css.
+   Positions are in stage pixels (960 x 600): the stage scales the whole box,
+   so nothing here listens for the window's size. Every rule is scoped to the
+   view's own sm-tree- classes. */
+
+.sm-tree-layer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 960px;
+  height: 600px;
+  pointer-events: none;
+  font: 600 16px/1 ui-monospace, "IBM Plex Mono", Menlo, Consolas, monospace;
+}
+
+.sm-tree-plates {
+  position: absolute;
+  inset: 0;
+}
+
+/* a label you can hover, focus or click; centered on its point unless anchored */
+.sm-tree-plate {
+  position: absolute;
+  transform: translateX(-50%);
+  pointer-events: auto;
+  display: inline-flex;
+  flex-direction: row;
+  align-items: baseline;
+  gap: 4px;
+  margin: 0;
+  padding: 1px 3px;
+  white-space: nowrap;
+  font: 600 11px/1.05 ui-monospace, "IBM Plex Mono", Menlo, Consolas, monospace;
+  color: #f6f3ea;
+  background: rgba(10, 15, 26, 0.72);
+  border: 1px solid transparent;
+  border-radius: 0;
+  cursor: pointer;
+}
+
+.sm-tree-plate-l {
+  transform: none;
+}
+
+.sm-tree-plate-r {
+  transform: translateX(-100%);
+}
+
+.sm-tree-plate:hover,
+.sm-tree-plate:focus-visible {
+  color: #15171a;
+  background: #fff4c2;
+  outline: 2px solid #ffe36b;
+  outline-offset: 0;
+}
+
+.sm-tree-plate-count {
+  color: #ffd85a;
+}
+
+.sm-tree-plate:hover .sm-tree-plate-count,
+.sm-tree-plate:focus-visible .sm-tree-plate-count {
+  color: #7a5232;
+}
+
+.sm-tree-plate-count:empty {
+  display: none;
+}
+
+/* tier names stand beside the tree, their count of lights after the name */
+.sm-tree-plate-tier {
+  background: rgba(10, 15, 26, 0.55);
+}
+
+/* the foot's groups: on the snow, so a dark plate */
+.sm-tree-plate-group {
+  background: rgba(10, 15, 26, 0.85);
+}
+
+/* the ornament legend: names beside the ornaments drawn on the canvas, on a dark plate so no snow shows through */
+.sm-tree-plate-kind {
+  background: rgba(10, 15, 26, 0.6);
+  color: #dfe6f2;
+}
+
+/* presents: the short name over the count, on one row */
+.sm-tree-plate-present {
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 0;
+  font-size: 10px;
+  color: #15171a;
+  background: transparent;
+}
+
+.sm-tree-plate-present .sm-tree-plate-count {
+  padding: 0 2px;
+  color: #ffd85a;
+  background: #141c2e;
+}
+
+/* the day, top left; the legends' headings */
+.sm-tree-caption,
+.sm-tree-legend-head {
+  position: absolute;
+  white-space: nowrap;
+  font: 700 11px/1 ui-monospace, "IBM Plex Mono", Menlo, Consolas, monospace;
+  letter-spacing: 0.05em;
+  color: #c8d3e6;
+}
+
+.sm-tree-key-item {
+  position: absolute;
+  padding: 1px 2px;
+  white-space: nowrap;
+  font: 600 11px/1 ui-monospace, "IBM Plex Mono", Menlo, Consolas, monospace;
+  color: #dfe6f2;
+  background: rgba(10, 15, 26, 0.6);
+}
+
+.sm-tree-card[hidden] {
+  display: none;
+}
+
+/* the hover and click card */
+.sm-tree-card {
+  position: absolute;
+  z-index: 2;
+  max-width: 340px;
+  padding: 6px 8px;
+  font: 400 12px/1.35 ui-monospace, "IBM Plex Mono", Menlo, Consolas, monospace;
+  color: #15171a;
+  background: #f6f3ea;
+  border: 2px solid #15171a;
+  box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+  overflow-wrap: anywhere;
+}
+
+.sm-tree-card:focus {
+  outline: none;
+}
+
+.sm-tree-card-pinned {
+  border-color: #ffe36b;
+}
+
+.sm-tree-card-title {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin-bottom: 3px;
+  font-weight: 700;
+  color: #1d5a32;
+}
+
+.sm-tree-card-tag {
+  font-weight: 400;
+  color: #555555;
+}
+
+.sm-tree-card-line {
+  margin: 2px 0;
+}
+
+.sm-tree-card-key,
+.sm-tree-card-caption {
+  color: #555555;
+}
+
+.sm-tree-card-caption {
+  margin-top: 5px;
+}
+
+.sm-tree-card-row {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0 8px;
+  margin: 2px 0 0;
+  font-size: 11px;
+}
+
+.sm-tree-card-row dt {
+  color: #555555;
+}
+
+.sm-tree-card-row dd {
+  margin: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sm-tree-layer * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

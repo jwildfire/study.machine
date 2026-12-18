@@ -27,6 +27,7 @@ up by hand (the test fixture). None of it comes from a real study, site or perso
 | `views/subway/` | The subway map view: a pixel-art transit map, with participants riding the lines and every row dropping as a ticket onto its table's platform. |
 | `views/flow/` | The flow chart view: a quiet SVG chart of where participants rest, the events so far and the rows in each raw table. |
 | `views/factory/` | The factory view: a pixel-art factory seen side-on, like a marble run, with participants walking the protocol and every row dropping as a cartridge into its table's tank. |
+| `views/tree/` | The Christmas tree view: participants as lights stepping down the tiers of a pixel tree, events as ornaments, and every row falling into its table's present. |
 | `views/index.js` | The list of views a host offers. |
 | `adapter/datasim.js` | Turns datasim's prebuilt study (`datasim-prebuilt/1`) into a study object. Pure: no DOM, no network. |
 | `vendor/datasim/0.1.0/` | datasim 0.1.0's prebuilt study and license, copied unchanged (see `SOURCE.md` there). |
@@ -35,7 +36,7 @@ up by hand (the test fixture). None of it comes from a real study, site or perso
 | `test/` | Tests, and a tiny hand-written study used by them (`test/fixtures/tiny-study.js`). |
 | `.github/workflows/` | CI (`check.yaml`, job `views-check`: the tests on Node 22) and the Pages deploy (`pages.yaml`). |
 | `hosts.md` | Every outside host the repository or its CI touches, and why. |
-| `PROVENANCE.md` | Where the classic city, the under-the-city view, the subway map, the flow chart, the factory, the vendored datasim study and the table names come from. |
+| `PROVENANCE.md` | Where the classic city, the under-the-city view, the subway map, the flow chart, the factory, the Christmas tree, the vendored datasim study and the table names come from. |
 
 ## The view contract, in short
 
@@ -323,6 +324,78 @@ nicknamed "the Rube Goldberg machine". It reads only the study object and `creat
 - Colors that carry meaning come from `core/palette.js`; the bricks, floors, pipes, glass and
   station art keep the factory's own colors.
 
+## The Christmas tree view
+
+`views/tree/` is a pixel view (480 x 300, shown at 2x), laid out for that size. It reads only
+the study object and `createReplay(study)`.
+
+- The tree: a star, then one tier for screening, one for enrollment and one for each visit after
+  enrollment, up to seven (datasim has seven; later visits stay on the last tier, labeled with a
+  `+`). Below it, a tree skirt with the disposition: one candle per participant in their status
+  color for completed, withdrew and died (the died candle is not lit), and on study at the close.
+  To the left, a snow drift for screen failures. Along the bottom, one present per raw table (23
+  for datasim). The snow, the sky and the needles are hashes of fixed numbers, so the picture is
+  the same every time. The falling snow, the twinkles and the candle flames run on a clock of
+  their own: the day times a seventh of a second, plus the time since the host stepped onto the
+  day, up to that seventh. So a day at rest always draws the same picture, and the snow falls
+  smoothly while the host plays at 7 days a second. On the study's last day the star shines and the
+  lit candles glow.
+- Participants are lights in their status colors. A light enters at the star on the day the
+  participant is screened, waits on the screening tier, steps to the enrollment tier on the
+  enrollment day, and steps down one tier at each visit after that. A screen failure drifts off
+  as a snowflake into the drift; everyone else comes down to their candle on the day their
+  outcome is final (`outcome` and `endDay` on the participant record), and those still on study
+  on the last day come down then. Each light keeps one slot for its whole stay on a tier: the
+  free slot nearest the point it wishes for (a row picked by a hash of its id and the tier, at the
+  same share of the tier's width on every tier, so a followed path runs down the tree), with lit
+  neighbors counted as further away, so lights spread out. The tiers have 24 to 122 slots, more
+  than datasim's busiest day needs on each. Flakes in the drift sit a pixel off their slots, by a
+  hash of their id. The foot holds 93 completed, 36
+  withdrew, 15 died and 30 on study candles and 41 flakes; past that, extra ones share the last
+  place: the counts stay right, but only the first of them can be clicked.
+- Where events go, by type (datasim's type, else the palette's lane name): the star for `study`
+  and `site`; the screening tier for `participant`, `screening`, `ie`, `baseline` and visits
+  before the enrollment day; the enrollment tier for `enrollment` and `randomization`; the visit
+  tiers for later visits; the foot for `treatment_end`, `study_end` and `death`. Any other type
+  counts where its parent event does (datasim's `consent` withdrawals at the foot).
+- Ornaments: six kinds, each with its own shape and its lane color, hung on the tier where the
+  participant was on the day of the event. Baubles for adverse events (`adverse_event`, `ae`),
+  diamonds for deviations (`deviation`, `pd`), drums for medications (`conmed`, `anticancer`),
+  bells for labs (`lab_panel`, `lab`, `pk`), candy canes for data entry and changes (`data_entry`,
+  `data_change`, `entry`, `datachg`), and icicles for queries (`data_query`, `query`). One
+  ornament stands for a fixed number of events of its kind, the smallest step of 1, 2, 5, 10, 20,
+  50 and so on that lets every tier hang its ornaments (datasim: 10 adverse events, 5 deviations,
+  10 medications, 200 labs, 500 data entries, 50 queries; the fixture: 1 each). An ornament
+  appears on the day of its first event and twinkles on the day of each of its events. The cards
+  say what one ornament stands for.
+- The presents: boxes of three heights (by a hash of the table name) with a ribbon down and round
+  them and a bow, labeled by the table name without `Raw_`, shortened past 6 characters (the full
+  name is in the card and the accessible label), on one row when they fit, else two. Every row falls from the
+  tier that wrote it (from the participant's light when it rests there, from the star for the
+  study's and sites' rows) into its table's present on the day it enters the study (the table's
+  `dayColumn` date, else its event's day). Each present fills by its rows so far against its own
+  rows over the whole study, so all of them keep filling and are full on the last day; their
+  labels count the rows that have landed.
+- `setDay` places everything at rest for that day, in any order. When the host steps forward by
+  one to three days, each day's lights and rows move in turn, unless motion is reduced. `setDay`
+  to the day already shown changes nothing. At most 60 rows fall at once (plus 40 of the followed
+  participant's), shared fairly across tiers and tables; the rest go straight into their presents.
+  Lights and rows speed up when the host steps quickly. The animation frames stop when nothing
+  moves; under reduced motion the picture is still and no frame is asked for.
+- `follow` dims the tree and everyone else, draws the participant's path so far from the star
+  down each tier they reached in gold, rings their light and the ornaments that hold one of their
+  events by the day, keeps only their own events' twinkles, and frames their falling rows.
+- Clicking a light (or flake, or candle) sends `participant`, a present `table`. Tiers,
+  ornaments, the star, the drift and the groups at the foot show a card only. Hover cards and
+  pinned cards sit inside the stage; Escape closes a pinned card. The labels over the canvas are
+  buttons, so the keyboard reaches the tiers, presents, groups and legend.
+- A present's card shows the table's real columns, the latest row it holds by the day (marked
+  "still falling" while that day's rows are on their way), its count, where its rows fall from,
+  and how many belong to the followed participant. A candle can be clicked anywhere on its body
+  or flame.
+- Colors that carry meaning come from `core/palette.js`; the night, the tree, the skirt and the
+  wrapping have their own colors.
+
 ## Running the demo
 
 The demo page lives in `demo/`. Its data picker offers datasim 0.1.0's study (seed 1, 100
@@ -330,10 +403,10 @@ participants, the default) and the made-up test fixture (8 participants). The da
 fetched from the site's own copy in `vendor/`, run through the adapter and replayed; if it cannot
 be loaded, or a view cannot show it, the page says which and plays the fixture. A note on the
 page says the data is simulated and what was trimmed. The study plays in the view picked (the
-classic city, under the city, the subway map, the flow chart or the factory), with a clock (play, pause, 1, 7 or 30 days a
+classic city, under the city, the subway map, the flow chart, the factory or the Christmas tree), with a clock (play, pause, 1, 7 or 30 days a
 second, a day slider and jump to a day) and the follow panel. Clicking a site follows its first
-participant, and clicking a person under the city or in the factory, a dot on the subway map or a circle in the
-flow chart follows them; picking a participant or an event in the panel outlines their site in
+participant, and clicking a person under the city or in the factory, a dot on the subway map, a circle in the
+flow chart or a light on the Christmas tree follows them; picking a participant or an event in the panel outlines their site in
 the classic city and marks them in the other views.
 
 It needs no build: serve the repository root with any static file server and open `/demo/` in
@@ -358,7 +431,7 @@ node --test test/*.test.js
 (`npm test` runs the same.) The tests cover everything that is not drawing: the contract
 checks, study validation, the replay (seeking to a day equals stepping to it), the stage
 arithmetic, the DOM helper's refusals, the follow panel's logic and DOM, the classic view's
-layout, lit buildings, hit test and mount contract, the under-the-city, subway map and factory
+layout, lit buildings, hit test and mount contract, the under-the-city, subway map, factory and Christmas tree
 views' layout, rows by day, scene, paths, hit test, cards and mount contract, the flow chart's layout,
 node mapping, visit columns, rows by day, scene, routes, cards and mount contract, using a tiny stand-in document and a
 recording canvas instead of a browser. The datasim tests run the adapter, the replay and the follow

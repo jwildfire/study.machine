@@ -130,6 +130,14 @@ page chrome were not carried over; the view reads only the study object and the 
 station texts were rewritten in general terms. A few small pure helpers were copied from
 `views/subway/`, as comments there and here say.
 
+## The Christmas tree view (`views/tree/`)
+
+`views/tree/` is original to this repository and contains no third-party code. It was written
+for this repository, not ported from anything. Three small pure helpers (a string hash, a count
+of sorted values up to a limit and the table order) and the table label rule are copied from `views/subway/`, which
+is also original here; comments in `views/tree/world.js` say so. The view reads only the study
+object and the replay.
+
 ## The vendored datasim study (`vendor/datasim/0.1.0/`)
 
 `vendor/datasim/0.1.0/prebuilt.json` and `vendor/datasim/0.1.0/LICENSE.md` are copied unchanged
