@@ -141,7 +141,7 @@ object and the replay.
 ## The vendored datasim study (`vendor/datasim/0.1.0/`)
 
 `vendor/datasim/0.1.0/prebuilt.json` and `vendor/datasim/0.1.0/LICENSE.md` are copied unchanged
-from datasim's public repository (https://github.com/jwildfire/datasim), tag v0.1.0, under the
+from datasim's public repository (datasim is now sim.data, https://github.com/jwildfire/sim.data), tag v0.1.0, under the
 Apache License, Version 2.0. `vendor/datasim/0.1.0/SOURCE.md` gives the commit, the path of each
 file at that commit and its sha256; `test/vendor.test.js` checks that the files still match.
 The study in `prebuilt.json` is simulated.
@@ -153,7 +153,7 @@ The adapter (`adapter/datasim.js`) that reads it is original to this repository.
 The study object keeps the raw table names of the data it is given; nothing here invents them.
 
 - The 23 tables datasim writes come from datasim's public repository
-  (https://github.com/jwildfire/datasim, tag v0.1.0). datasim names them `Raw_<name>`
+  (now sim.data, https://github.com/jwildfire/sim.data, tag v0.1.0). datasim names them `Raw_<name>`
   (`Raw_AE`, `Raw_SUBJ`, `Raw_ENROLL`, ...), and the adapter keeps those names. The palette in
   `core/palette.js` lists the same 23 tables by their short names (`SUBJ`, `ENROLL`, ...; `Raw_AE`
   as it is).
