@@ -9,6 +9,8 @@ The host page owns the clock, the play controls and a side panel; a view owns on
 All study data in this repository is simulated (datasim's prebuilt study, in `vendor/`) or made
 up by hand (the test fixture). None of it comes from a real study, site or person.
 
+datasim was renamed sim.data on 19 Dec 2026 (https://github.com/jwildfire/sim.data). The vendored study and the adapter keep the datasim 0.1.0 names because the study was released under that name.
+
 ## What is here
 
 | Path | What it is |
@@ -398,8 +400,8 @@ the study object and `createReplay(study)`.
 
 ## Running the demo
 
-The demo page lives in `demo/`. Its data picker offers datasim 0.1.0's study (seed 1, 100
-participants, the default) and the made-up test fixture (8 participants). The datasim study is
+The demo page lives in `demo/`. Its data picker offers "sim.data (datasim 0.1.0), seed 1 (100
+participants)" (the default) and the made-up test fixture (8 participants). The sim.data study is
 fetched from the site's own copy in `vendor/`, run through the adapter and replayed; if it cannot
 be loaded, or a view cannot show it, the page says which and plays the fixture. A note on the
 page says the data is simulated and what was trimmed. The study plays in the view picked (the

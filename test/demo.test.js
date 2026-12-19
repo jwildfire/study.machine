@@ -117,10 +117,10 @@ async function startDemo({ answers, breakFirstCanvas = false, search }) {
 
 test('a failed load shows the fixture; picking datasim again pauses it, and a second failure leaves it where it was', async () => {
   const page = await startDemo({ answers: ['fail', 'fail'] });
-  assert.equal(page.note(), 'Loading the datasim study...');
+  assert.equal(page.note(), 'Loading the sim.data study...');
   await page.answer();
   assert.equal(page.picker(), 'fixture');
-  assert.match(page.note(), /^Could not load the datasim study \(the server answered 404\)\. Showing the made-up fixture instead\./);
+  assert.match(page.note(), /^Could not load the sim.data study \(the server answered 404\)\. Showing the made-up fixture instead\./);
 
   page.jump(50);
   page.play();
@@ -134,7 +134,7 @@ test('a failed load shows the fixture; picking datasim again pauses it, and a se
   await page.answer();
   assert.equal(page.fetches.length, 2);
   assert.equal(page.picker(), 'fixture');
-  assert.match(page.note(), /^Could not load the datasim study \(the server answered 404\)\. The made-up fixture stays\./);
+  assert.match(page.note(), /^Could not load the sim.data study \(the server answered 404\)\. The made-up fixture stays\./);
   // not sent back to day 0
   assert.match(page.readout(), /^Day 50 of /);
   assert.deepEqual(page.doc.forbidden, []);
@@ -149,7 +149,7 @@ test('a load that works after a failure shows the datasim study and its note', a
   assert.equal(page.picker(), 'datasim');
   assert.match(page.readout(), /^Day 0 of 365 /);
   const note = page.note();
-  assert.match(note, /^Simulated by datasim 0\.1\.0 \(seed 1\): 10 sites, 100 participants/);
+  assert.match(note, /^Simulated by sim\.data \(datasim 0\.1\.0, seed 1\): 10 sites, 100 participants/);
   assert.match(note, /Raw_LB keeps 3000 of 16354 rows, from 19 participants, entered through 2024-10-14/);
   assert.match(note, /Raw_DATACHG keeps 3000 of 11576 rows, from 26 participants, entered through 2024-12-29/);
   assert.match(note, /earliest participants only/);
@@ -160,7 +160,7 @@ test('a view that cannot show the datasim study is reported as that, not as a fa
   const page = await startDemo({ answers: ['ok'], breakFirstCanvas: true });
   await page.answer();
   assert.equal(page.picker(), 'fixture');
-  assert.match(page.note(), /^The datasim study loaded, but the view could not show it \(no canvas here\)\. Showing the made-up fixture instead\./);
+  assert.match(page.note(), /^The sim.data study loaded, but the view could not show it \(no canvas here\)\. Showing the made-up fixture instead\./);
   assert.doesNotMatch(page.note(), /Could not load/);
   assert.match(page.readout(), /^Day 0 of 120 /);
 });

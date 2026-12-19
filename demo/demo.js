@@ -19,7 +19,7 @@ import { viewIndexFromSearch } from './view-link.js';
 const DATASIM_URL = new URL('../vendor/datasim/0.1.0/prebuilt.json', import.meta.url);
 
 const DATA_CHOICES = [
-  { id: 'datasim', label: 'datasim 0.1.0, seed 1 (100 participants)' },
+  { id: 'datasim', label: 'sim.data (datasim 0.1.0), seed 1 (100 participants)' },
   { id: 'fixture', label: 'Made-up fixture (8 participants)' },
 ];
 
@@ -31,7 +31,7 @@ const SELECTION_HINT = 'Click a site or a building in the city, or pick a partic
 function datasimNote(study) {
   const info = study.meta.sourceInfo;
   const sentences = [
-    `Simulated by datasim ${info.version} (seed ${info.seed}): ${study.sites.length} sites, ${study.participants.length} participants, ` +
+    `Simulated by sim.data (datasim ${info.version}, seed ${info.seed}): ${study.sites.length} sites, ${study.participants.length} participants, ` +
       `${study.meta.startDate} to ${info.asOf}. Nothing in it comes from a real study, site or person.`,
   ];
   const cut = Object.entries(info.tables)
@@ -139,7 +139,7 @@ function start(host) {
     // hold the clock while loading, so what is showing does not run on under the new choice
     if (playing) togglePlay();
     dataNote.textContent =
-      shown === 'fixture' ? 'Loading the datasim study... The made-up fixture stays, paused, until it arrives.' : 'Loading the datasim study...';
+      shown === 'fixture' ? 'Loading the sim.data study... The made-up fixture stays, paused, until it arrives.' : 'Loading the sim.data study...';
     const why = (err) => (err && err.message ? err.message : String(err));
     loadDatasim().then(
       (s) => {
@@ -151,7 +151,7 @@ function start(host) {
           const tornDown = study === s;
           if (tornDown) shown = null;
           const what = tornDown ? 'the view could not show it' : 'it is not a study the replay accepts';
-          showFixture(`The datasim study loaded, but ${what} (${why(err)}). Showing the made-up fixture instead. ${FIXTURE_NOTE}`);
+          showFixture(`The sim.data study loaded, but ${what} (${why(err)}). Showing the made-up fixture instead. ${FIXTURE_NOTE}`);
           return;
         }
         shown = 'datasim';
@@ -160,7 +160,7 @@ function start(host) {
       (err) => {
         if (token !== loadToken) return;
         const instead = shown === 'fixture' ? 'The made-up fixture stays.' : 'Showing the made-up fixture instead.';
-        showFixture(`Could not load the datasim study (${why(err)}). ${instead} ${FIXTURE_NOTE}`);
+        showFixture(`Could not load the sim.data study (${why(err)}). ${instead} ${FIXTURE_NOTE}`);
       },
     );
   }

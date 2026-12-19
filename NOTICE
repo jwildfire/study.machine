@@ -11,7 +11,7 @@ The files under views/classic/ contain code ported and modified from Sim Study
 Apache License, Version 2.0. See PROVENANCE.md.
 
 The files under vendor/datasim/0.1.0/ (prebuilt.json and LICENSE.md) are copied
-unchanged from datasim (https://github.com/jwildfire/datasim), tag v0.1.0,
+unchanged from datasim (now sim.data, https://github.com/jwildfire/sim.data), tag v0.1.0,
 commit 7aaaed49509b3fc69257f6bef59d38b49c98e433, licensed under the Apache
 License, Version 2.0. prebuilt.json is a simulated study; none of it comes from
 a real study, site or person. See vendor/datasim/0.1.0/SOURCE.md.
