@@ -52,10 +52,11 @@ test('the front page cards link to the demo on a real view, with a real preview 
   assert.equal(new Set(cards.map((c) => c[1])).size, cards.length, 'no view has two cards');
 });
 
-test('nothing on the front page points to another host', () => {
+test('nothing on the front page points to another host, except the repository link', () => {
   const html = readFileSync(`${ROOT}index.html`, 'utf8');
   const refs = [...html.matchAll(/\b(?:src|href)="([^"]*)"/g)].map((m) => m[1]);
   assert.ok(refs.length > 5);
-  for (const ref of refs) assert.doesNotMatch(ref, /\/\/|http/i, ref);
+  assert.equal(refs.filter((r) => r === 'https://github.com/jwildfire/study.machine').length, 1);
+  for (const ref of refs.filter((r) => r !== 'https://github.com/jwildfire/study.machine')) assert.doesNotMatch(ref, /\/\/|http/i, ref);
   assert.match(html, /simulated or made up/);
 });

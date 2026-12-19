@@ -70,6 +70,7 @@ test('pages publishes only the site, not the tests, notes or workflow files', ()
   for (const page of ['index.html', 'demo/index.html']) {
     const html = readFileSync(fileURLToPath(new URL('../' + page, import.meta.url)), 'utf8');
     for (const m of html.matchAll(/(?:href|src)="([^"#]+)"/g)) {
+      if (m[1] === 'https://github.com/jwildfire/study.machine') continue; // the header's repository link
       const target = new URL(m[1], 'https://site.example/' + page).pathname.slice(1) || 'index.html';
       assert.ok(published(target), `${page} links ${m[1]}, which is not published`);
     }
