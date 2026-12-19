@@ -27,6 +27,7 @@ a {
 }
 
 .demo-head h1 {
+  min-width: 0;
   margin: 0;
   font-size: 18px;
   font-weight: 600;
@@ -44,6 +45,43 @@ a {
   border-radius: 4px;
   color: #ffe36b;
   font-size: 12px;
+}
+
+.demo-head .repo-link {
+  align-self: center;
+}
+
+@media (max-width: 40rem) {
+  .demo-head .repo-link {
+    order: 1;
+  }
+
+  .demo-head .demo-badge {
+    order: 2;
+    flex-basis: 100%;
+  }
+}
+
+.repo-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  margin-left: auto;
+  padding: 6px;
+  border-radius: 6px;
+  color: inherit;
+  line-height: 0;
+}
+
+.repo-link:hover {
+  background: #2c3036;
+  color: #9fc3e8;
+}
+
+.repo-link:focus-visible {
+  outline: 2px solid #ffe36b;
+  outline-offset: 2px;
 }
 
 .demo {

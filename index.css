@@ -7,10 +7,56 @@ body {
   font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
+.site-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  max-width: 64rem;
+  margin: 0 auto;
+  padding: 12px 20px 0;
+}
+
+.site-brand {
+  color: #f6f3ea;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.site-brand:hover {
+  color: #9fc3e8;
+}
+
+.site-brand:focus-visible {
+  outline: 2px solid #ffe36b;
+  outline-offset: 2px;
+}
+
+.repo-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  padding: 6px;
+  border-radius: 6px;
+  color: inherit;
+  line-height: 0;
+}
+
+.repo-link:hover {
+  background: #2c3036;
+  color: #9fc3e8;
+}
+
+.repo-link:focus-visible {
+  outline: 2px solid #ffe36b;
+  outline-offset: 2px;
+}
+
 .home {
   max-width: 64rem;
   margin: 0 auto;
-  padding: 48px 20px;
+  padding: 24px 20px 48px;
 }
 
 .home > :not(.gallery) {
