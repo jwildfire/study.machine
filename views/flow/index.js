@@ -130,6 +130,7 @@ function at1(v) {
  *   `prefers-reduced-motion`.
  * @param {number} [options.day]            First day shown. Default: 0.
  * @returns {{setDay: (day: number) => void, follow: (participantId: ?string) => void,
+ *   select: (target: ?{kind: string, id: string}) => void,
  *   on: (type: string, fn: Function) => (() => void), destroy: () => void}}
  */
 export function mount(el, study, options = {}) {
@@ -694,6 +695,8 @@ export function mount(el, study, options = {}) {
       for (const g of ghosts) toggleClass(g.el, 'sm-flow-ghost-mine', followId !== null && g.participant === followId);
       render();
     },
+    // this view draws no sites and no departments, so a host's selection changes nothing
+    select() {},
     on(type, fn) {
       return emitter.on(type, fn);
     },

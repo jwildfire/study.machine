@@ -5,6 +5,7 @@ import {
   SELECT_KINDS,
   EVENT_TYPES,
   HANDLE_METHODS,
+  HOST_SELECT_KINDS,
   STAGE_SIZE,
   checkView,
   checkHandle,
@@ -14,7 +15,7 @@ import {
 const goodView = () => ({
   meta: { id: 'classic', name: 'Classic city', pixel: true, version: 0 },
   mount() {
-    return { setDay() {}, follow() {}, on: () => () => {}, destroy() {} };
+    return { setDay() {}, follow() {}, select() {}, on: () => () => {}, destroy() {} };
   },
 });
 
@@ -24,6 +25,9 @@ test('contract constants', () => {
   assert.ok(Object.isFrozen(SELECT_KINDS));
   assert.ok(Object.isFrozen(EVENT_TYPES));
   assert.ok(Object.isFrozen(HANDLE_METHODS));
+  assert.deepEqual([...HANDLE_METHODS], ['setDay', 'follow', 'select', 'on', 'destroy']);
+  assert.deepEqual([...HOST_SELECT_KINDS], ['site', 'department']);
+  assert.ok(Object.isFrozen(HOST_SELECT_KINDS));
   assert.deepEqual({ ...STAGE_SIZE }, { width: 960, height: 600 });
 });
 
@@ -72,6 +76,7 @@ test('checkHandle', () => {
   const problems = checkHandle({ setDay() {}, follow: 1 });
   assert.deepEqual(problems, [
     'handle.follow: missing or not a function',
+    'handle.select: missing or not a function',
     'handle.on: missing or not a function',
     'handle.destroy: missing or not a function',
   ]);

@@ -79,6 +79,7 @@ function within(el, node) {
  * @param {?string} [options.banner]        Text of the banner shown once the study is closed;
  *   empty or null for none. Default: Sim Study's "READY TO SUBMIT".
  * @returns {{setDay: (day: number) => void, follow: (participantId: ?string) => void,
+ *   select: (target: ?{kind: string, id: string}) => void,
  *   on: (type: string, fn: Function) => (() => void), destroy: () => void}}
  */
 export function mount(el, study, options = {}) {
@@ -289,6 +290,25 @@ export function mount(el, study, options = {}) {
       const p = participantId == null ? null : participantById(study, participantId);
       followSite = p ? p.site : null;
       pickedSite = null;
+      render();
+    },
+    select(target) {
+      if (destroyed) return;
+      if (target == null) {
+        if (pickedSite === null && pickedDept === null) return;
+        pickedSite = null;
+        pickedDept = null;
+        render();
+        return;
+      }
+      if (target.kind === 'site' && spotOf.get(target.id)) {
+        pickedSite = target.id;
+        pickedDept = null;
+      } else if (target.kind === 'department' && campus.some((b) => b.id === target.id)) {
+        pickedDept = target.id;
+      } else {
+        return;
+      }
       render();
     },
     on(type, fn) {

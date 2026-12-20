@@ -13,7 +13,7 @@
  * @module core
  */
 
-export { CONTRACT_VERSION, SELECT_KINDS, EVENT_TYPES, HANDLE_METHODS, STAGE_SIZE, checkView, checkHandle, checkSelect } from './contract.js';
+export { CONTRACT_VERSION, SELECT_KINDS, HOST_SELECT_KINDS, EVENT_TYPES, HANDLE_METHODS, STAGE_SIZE, checkView, checkHandle, checkSelect } from './contract.js';
 export { createEmitter } from './emitter.js';
 export { clear, toggleClass, createDom, checkProp, checkTag, SVG_NS } from './dom.js';
 export { createStage, computeFit, canvasSize, toStageCoords, STAGE_WIDTH, STAGE_HEIGHT, PIXEL_WIDTH, PIXEL_HEIGHT } from './stage.js';
