@@ -7,8 +7,8 @@ picks. This section says what a view must do, the rules its source keeps, and ex
 pull request that adds one must include. The tests check most of it.
 
 All data must be simulated. Never put real patient, site or study data in a view, its tests, its
-previews or the pull request text. The study in `vendor/` is simulated by sim.data and the test
-fixture is made up; use those.
+previews or the pull request text. The study in `vendor/` is simulated by sim.data and the two
+test fixtures are made up; use those.
 
 ### The view contract, in brief
 
@@ -29,13 +29,25 @@ its shape. In brief:
   - `setDay(day)`: draw the study as of the end of that day. Days may come in any order, so the
     picture for a day depends on that day alone.
   - `follow(participantId)`: highlight one participant, or `null` for no one.
+  - `select(target)`: the host says which site or department is selected, as
+    `{ kind: 'site' | 'department', id }`, or `null` for none. Mark it if the view draws it;
+    otherwise, and for any other kind or an unknown id, do nothing. `checkHandle` asks every
+    handle for it. (`mountView` gives a handle without one a `select` that does nothing, but the
+    per-view tests mount the view directly, so a new view writes its own.)
   - `on('select', fn)`: tell the host what a person clicked, as `{ kind, id }`; returns `off()`.
-    `setDay` and `follow` never send `select`.
+    `setDay`, `follow` and `select` never send `select`.
   - `destroy()`: remove everything the view added and stop every timer and listener.
 - The view reads only the study object (`core/study.js`) and the replay (`core/replay.js`). It
-  must work on the vendored sim.data study and on the made-up fixture
-  (`test/fixtures/tiny-study.js`), whose tables have other names: look tables and columns up by
-  name and skip what is missing.
+  must work on three studies, whose tables have other names and columns: the vendored sim.data
+  study, the made-up fixture (`test/fixtures/tiny-study.js`), and the made-up study.builder
+  fixture (`test/fixtures/tiny-built-study.js`) through `adapter/studybuilder.js`, which is the
+  shape a host gives a study that study.builder built (Sim Study's CDISC pilot study, say): raw
+  tables named `Raw_<id>`, each with `event_id` and `row_dt`, and events the adapter made from the
+  dated rows. Look tables and columns up by name and skip what is missing.
+- The view must also keep to what the tests' stand-in document has (`test/helpers/fake-dom.js`):
+  `appendChild`, `insertBefore`, `removeChild`, `textContent`, attributes, `style.setProperty`
+  and listeners, not `remove()`, `append()`, `classList`, `closest()` or `contains()`. Remove a
+  node with `if (node.parentNode) node.parentNode.removeChild(node)`.
 
 ### The rules a view's source keeps
 
@@ -85,9 +97,10 @@ opening a WebRTC connection.
 6. `PROVENANCE.md`: a section for the view, after the other views' sections: original to this
    repository, or ported or copied from where, under which license, and what was changed.
 7. `test/<id>.test.js`: tests in the style of the other per-view tests: at least that `meta`
-   passes `checkView`, that `VIEWS` lists the view with its stylesheet, and that on the fixture and
-   on the vendored study a day looks the same however it was reached, `setDay` and `follow` send
-   no `select`, and `destroy` empties the element. Use `test/helpers/fake-dom.js` for the document.
+   passes `checkView`, that `VIEWS` lists the view with its stylesheet, and that on both fixtures
+   and on the vendored study the handle passes `checkHandle`, a day looks the same however it was
+   reached, `setDay`, `follow` and `select` send no `select`, and `destroy` empties the element.
+   Use `test/helpers/fake-dom.js` for the document.
 8. `test/hygiene.test.js`: add `'<id>'` to the list of view folders in the test "views keep the
    same rules as core".
 9. `test/embed.test.js` counts the views: raise `assert.equal(list.length, 6)` by one, and the
@@ -104,15 +117,24 @@ A recent Node; nothing to install. From the repository's top folder:
 node --test test/*.test.js
 ```
 
-Every test must pass. Then open the demo on the view (`demo/?view=<id>`, served as the README's
+Every test must pass. Besides the view's own tests, three run every view in `views/index.js`:
+`test/embed.test.js` mounts it through `mountView` and checks its handle;
+`test/select.test.js` passes every kind of target to `select`, including ones the view does not
+know, and checks that it sends nothing back and that `destroy` empties the element; and
+`test/studybuilder.test.js` mounts it on the study.builder fixture, moves it across every day,
+selects a site and destroys it.
+
+Then open the demo on the view (`demo/?view=<id>`, served as the README's
 "Running the demo" says) and look: it draws, the day slider changes it, going back to a day gives
 the same picture, and clicking a mark follows that participant.
 
-### Made with Sim Study's /sim.study.viz
+### Made with Sim Study's /sim.study.viz (experimental)
 
-Sim Study (https://github.com/jwildfire/sim.study) has a Claude Code skill, `/sim.study.viz`,
-that makes a view from a plain-language prompt in a local playground and serves it on your own
-computer. Its `contribute <id>` command prepares the files above in a new folder of the
+Sim Study (https://github.com/jwildfire/sim.study) has an experimental Claude Code skill,
+`/sim.study.viz`: it is new, and how it works may change. It makes a view from a plain-language
+prompt in a local playground and serves it on your own computer, where its host page tries the
+view on sim.data's example study and on Sim Study's CDISC pilot study (through
+`adapter/studybuilder.js`). Its `contribute <id>` command prepares the files above in a new folder of the
 playground each time: the view's files, `test/<id>.test.js`, the lines for `views/index.js`,
 `index.html`, `README.md` and `PROVENANCE.md`, and a `CHECKLIST.md` that follows this section and
 lists every file. It writes files only. You read the view's code, make the previews, copy the
