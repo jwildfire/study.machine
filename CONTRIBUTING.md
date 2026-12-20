@@ -17,7 +17,11 @@ its shape. In brief:
 
 - `views/<id>/index.js` exports `meta = { id, name, pixel, version }` and
   `mount(el, study, options)`.
-  - `id` is the folder's name: lower-case letters, digits and dashes, and not taken.
+  - `id` is the folder's name: lower-case letters in words joined by single dashes
+    (`ae-heat-map`), with no digits, since `views/index.js` imports `./<id>/index.js` and the
+    import rule below allows only letters and dashes. It must not be taken, and its camel-case
+    form (the import name in `views/index.js`) must not be a reserved word or a name
+    `views/index.js` already declares.
   - `pixel` is `false` for a vector view laid out at 960 x 600, `true` for pixel art drawn at
     480 x 300 and shown at 2x.
   - `version` is `CONTRACT_VERSION` from `core/contract.js`.
@@ -48,11 +52,20 @@ its shape. In brief:
   and `style.setProperty` for computed values.
 - Imports are fixed relative paths: `./<file>.js` or `./<folder>/<file>.js` inside the view's
   folder, or `../../core/<module>.js`. Nothing else.
+- A `/** ... */` comment directly above every `export const`, `export function` and
+  `export class` in every module of the view other than `index.js`.
 - No local home-directory paths in any file.
 
-Beyond the tests, by convention: a `/** ... */` comment above every export, file names in
+Beyond the tests, by convention: the same comment above the exports of `index.js`, file names in
 lower-case letters and dashes, every CSS selector scoped with a `.sm-<id>-` class, no `@import`
 or `url(...)` in the stylesheet (except `data:` images), and colors named in a legend or label.
+
+These rules are a lint, not a sandbox. They catch honest mistakes; code written to get around them
+can get past them. And `node --test` runs every view in Node, with the full rights of whoever runs
+it. So read every file of a view before you run the tests on it, and a maintainer reads every file of a
+proposed view before running the tests or merging. In the browser, the pages' content security
+policy stops network calls to other sites, but it does not stop a page from navigating away or
+opening a WebRTC connection.
 
 ### What a pull request adding a view includes
 
@@ -67,7 +80,8 @@ or `url(...)` in the stylesheet (except `data:` images), and colors named in a l
 4. `demo/previews/<id>.gif`: an animated GIF, 480 x 300, a few seconds of the view playing in the
    demo, and `demo/previews/<id>.png`: a still PNG, 480 x 300. Record them from the demo with any
    recorder. `test/front-page.test.js` checks that both are there and are a GIF and a PNG.
-5. `README.md`: a row for `views/<id>/` in the table under "What is here", after the other views.
+5. `README.md`: a row for `views/<id>/` in the table under "What is here", after the last view's
+   row (`views/tree/` today) and before the `views/index.js` row.
 6. `PROVENANCE.md`: a section for the view, after the other views' sections: original to this
    repository, or ported or copied from where, under which license, and what was changed.
 7. `test/<id>.test.js`: tests in the style of the other per-view tests: at least that `meta`
@@ -76,8 +90,8 @@ or `url(...)` in the stylesheet (except `data:` images), and colors named in a l
    no `select`, and `destroy` empties the element. Use `test/helpers/fake-dom.js` for the document.
 8. `test/hygiene.test.js`: add `'<id>'` to the list of view folders in the test "views keep the
    same rules as core".
-9. Where a test counts the views (for example `test/embed.test.js`, when it is there), raise the
-   count by one.
+9. `test/embed.test.js` counts the views: raise `assert.equal(list.length, 6)` by one, and the
+   word "six" in that test's name ("listViews gives six frozen entries that match the views").
 
 Optional but welcome: a short README section on the view, like the other views have, and the
 view's name added where the README and the demo text list the views.
@@ -98,7 +112,9 @@ the same picture, and clicking a mark follows that participant.
 
 Sim Study (https://github.com/jwildfire/sim.study) has a Claude Code skill, `/sim.study.viz`,
 that makes a view from a plain-language prompt in a local playground and serves it on your own
-computer. Its `contribute <id>` command prepares the files above in the playground: the view
-folder, `test/<id>.test.js`, the lines for `views/index.js`, `index.html`, `README.md` and
-`PROVENANCE.md`, and a `CHECKLIST.md` that follows this section. It writes files only. You make
-the previews, copy the files into your own fork, run the tests and open the pull request yourself.
+computer. Its `contribute <id>` command prepares the files above in a new folder of the
+playground each time: the view's files, `test/<id>.test.js`, the lines for `views/index.js`,
+`index.html`, `README.md` and `PROVENANCE.md`, and a `CHECKLIST.md` that follows this section and
+lists every file. It writes files only. You read the view's code, make the previews, copy the
+files into your own fork, run the tests and open the pull request yourself. Its source check
+follows `test/hygiene.test.js` and is stricter, but it too is a lint: read the view all the same.
