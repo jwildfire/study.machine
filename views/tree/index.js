@@ -299,6 +299,7 @@ export function plateSpots(world, groupLabel = (g) => (g === 'ongoing' ? 'on stu
  *   `prefers-reduced-motion`.
  * @param {number} [options.day]            First day shown. Default: 0.
  * @returns {{setDay: (day: number) => void, follow: (participantId: ?string) => void,
+ *   select: (target: ?{kind: string, id: string}) => void,
  *   on: (type: string, fn: Function) => (() => void), destroy: () => void}}
  */
 export function mount(el, study, options = {}) {
@@ -860,6 +861,8 @@ export function mount(el, study, options = {}) {
       followId = participantId != null && world.participantsById.has(participantId) ? participantId : null;
       render();
     },
+    // this view draws no sites and no departments, so a host's selection changes nothing
+    select() {},
     on(type, fn) {
       return emitter.on(type, fn);
     },

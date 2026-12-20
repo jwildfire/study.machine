@@ -18,7 +18,7 @@ import { createReplay } from '../../core/replay.js';
 import { createEmitter } from '../../core/emitter.js';
 import { createDom, toggleClass } from '../../core/dom.js';
 import { PALETTE, statusName } from '../../core/palette.js';
-import { WORLD, buildWorld, sceneAt, rowsEntering, cartPath, pointAt, hitTest, selectFor, departmentFor, stationKey } from './world.js';
+import { WORLD, buildWorld, sceneAt, rowsEntering, cartPath, pointAt, hitTest, selectFor, departmentFor, buildingForDepartment, stationKey } from './world.js';
 import { paintStatic, paintDynamic } from './draw.js';
 import { cardModel, cardNodes } from './cards.js';
 
@@ -223,6 +223,7 @@ export function walk(a, step, dt = 0) {
  *   `prefers-reduced-motion`.
  * @param {number} [options.day]            First day shown. Default: 0.
  * @returns {{setDay: (day: number) => void, follow: (participantId: ?string) => void,
+ *   select: (target: ?{kind: string, id: string}) => void,
  *   on: (type: string, fn: Function) => (() => void), destroy: () => void}}
  */
 export function mount(el, study, options = {}) {
@@ -678,6 +679,24 @@ export function mount(el, study, options = {}) {
       if (destroyed) return;
       followId = participantId != null && world.participantsById.has(participantId) ? participantId : null;
       render();
+    },
+    // the host's site or department: its card, pinned, as a click shows it, but no select is sent
+    select(target) {
+      if (destroyed) return;
+      if (target == null) {
+        if (pinned) hideCard();
+        return;
+      }
+      let hit = null;
+      if (target.kind === 'site') hit = { kind: 'site', id: target.id };
+      else if (target.kind === 'department') {
+        const key = buildingForDepartment(target.id, study.departments);
+        if (key) hit = { kind: key, id: key };
+      }
+      const r = hit ? world.regions.find((x) => x.kind === hit.kind && x.id === hit.id) : null;
+      if (!r) return;
+      pinned = hit;
+      showCard(hit, { x: r.x + r.w / 2, y: r.y + r.h / 2 }, true);
     },
     on(type, fn) {
       return emitter.on(type, fn);

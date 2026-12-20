@@ -751,6 +751,26 @@ export function departmentFor(key, departments) {
 }
 
 /**
+ * The building (`sponsor`, `lab` or `dm`) that stands for a department id, or
+ * null: the building whose department (see {@link departmentFor}) has that id.
+ * A building the study names no department for also answers to its own ids
+ * (`sponsor`, `headquarters`, `hq`; `lab`, `laboratory`, `central-lab`; `dm`,
+ * `data-management`, `data-cleaning`), so a host can select it either way.
+ *
+ * @param {string} id
+ * @param {Array<{id: string, name?: string}>} [departments]
+ * @returns {?('sponsor'|'lab'|'dm')}
+ */
+export function buildingForDepartment(id, departments) {
+  if (typeof id !== 'string' || id === '') return null;
+  for (const b of BUILDINGS) {
+    const d = departmentFor(b.key, departments);
+    if (d ? d.id === id : DEPARTMENT_MATCH[b.key].ids.includes(id.toLowerCase())) return b.key;
+  }
+  return null;
+}
+
+/**
  * The `select` a hit sends, or null when it sends none: a person is a
  * participant, a site building a site, a tank a table, and the sponsor, lab
  * and data management buildings a department when the study names one for

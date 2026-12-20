@@ -19,6 +19,11 @@
  * - `setDay(day)`: draw the study as of that day. Days may come in any order:
  *   the result for a day never depends on the days shown before it.
  * - `follow(participantId)`: highlight one participant, or `null` to stop.
+ * - `select(target)`: the host says which site or department is selected, as
+ *   `{ kind: 'site' | 'department', id }`, or `null` for none. A view that draws
+ *   that site or department marks it (for example by pinning its card); a view
+ *   that cannot show it, or does not know the id, does nothing. Other kinds are
+ *   ignored. It is the other direction of `on('select')`, and never sends it.
  * - `on(type, fn) -> off`: listen to the view. The one event type in v0 is
  *   `"select"`, sent with `{ kind, id }` where `kind` is one of {@link SELECT_KINDS}.
  *   Calling `off()` removes the listener.
@@ -35,7 +40,7 @@
  * - No network, storage, cookies, `eval`, `new Function`, string timers or computed imports.
  * - Text from data goes in by `textContent` or the shared helper in `core/dom.js`, never as HTML.
  * - A view may be mounted several times on one page: no ids, no globals, no document-level queries.
- * - Methods the host calls (`setDay`, `follow`) do not send `select`; only what a person does
+ * - Methods the host calls (`setDay`, `follow`, `select`) do not send `select`; only what a person does
  *   in the view sends it. This keeps a host that echoes selections from looping.
  *
  * @module core/contract
@@ -63,7 +68,13 @@ export const EVENT_TYPES = Object.freeze(['select']);
  * The methods every handle has.
  * @type {ReadonlyArray<string>}
  */
-export const HANDLE_METHODS = Object.freeze(['setDay', 'follow', 'on', 'destroy']);
+export const HANDLE_METHODS = Object.freeze(['setDay', 'follow', 'select', 'on', 'destroy']);
+
+/**
+ * The kinds a host may pass to `handle.select`.
+ * @type {ReadonlyArray<'site'|'department'>}
+ */
+export const HOST_SELECT_KINDS = Object.freeze(['site', 'department']);
 
 /**
  * The stage size, in logical pixels, that every view is laid out for.

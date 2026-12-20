@@ -7,7 +7,7 @@ A view draws it on a fixed 960 x 600 stage as of any day you pick, forwards or b
 The host page owns the clock, the play controls and a side panel; a view owns only its stage.
 
 All study data in this repository is simulated (datasim's prebuilt study, in `vendor/`) or made
-up by hand (the test fixture). None of it comes from a real study, site or person.
+up by hand (the test fixtures). None of it comes from a real study, site or person.
 
 datasim was renamed sim.data on 19 Dec 2026 (https://github.com/jwildfire/sim.data). The vendored study and the adapter keep the datasim 0.1.0 names because the study was released under that name.
 
@@ -32,10 +32,11 @@ datasim was renamed sim.data on 19 Dec 2026 (https://github.com/jwildfire/sim.da
 | `views/tree/` | The Christmas tree view: participants as lights stepping down the tiers of a pixel tree, events as ornaments, and every row falling into its table's present. |
 | `views/index.js` | The list of views a host offers. |
 | `adapter/datasim.js` | Turns datasim's prebuilt study (`datasim-prebuilt/1`) into a study object. Pure: no DOM, no network. |
+| `adapter/studybuilder.js` | Turns a study that study.builder built (as `StudyBuilder.openStudy` opens it) into a study object. Pure: no DOM, no network. |
 | `vendor/datasim/0.1.0/` | datasim 0.1.0's prebuilt study and license, copied unchanged (see `SOURCE.md` there). |
 | `demo/` | A host page: data picker, view picker, clock, stage and follow panel. |
 | `index.html` | The landing page, linking to the demo. |
-| `test/` | Tests, and a tiny hand-written study used by them (`test/fixtures/tiny-study.js`). |
+| `test/` | Tests, and two tiny hand-written studies used by them (`test/fixtures/tiny-study.js`, and `test/fixtures/tiny-built-study.js` in study.builder's shape). |
 | `.github/workflows/` | CI (`check.yaml`, job `views-check`: the tests on Node 22) and the Pages deploy (`pages.yaml`). |
 | `hosts.md` | Every outside host the repository or its CI touches, and why. |
 | `PROVENANCE.md` | Where the classic city, the under-the-city view, the subway map, the flow chart, the factory, the Christmas tree, the vendored datasim study and the table names come from. |
@@ -50,6 +51,7 @@ export function mount(el, study, options) {
   return {
     setDay(day) {},          // draw the study as of that day, in any order
     follow(participantId) {},// highlight one participant, or null
+    select(target) {},       // the host's selected site or department, { kind, id }, or null
     on(type, fn) {},         // 'select' with { kind, id }; returns off()
     destroy() {},            // remove everything, stop every timer and listener
   };
@@ -81,10 +83,19 @@ styles or scripts to the page.
 A host page can offer every view without copying any view code into its own.
 
 - Copy `core/`, `views/`, `adapter/`, `LICENSE`, `NOTICE` and `PROVENANCE.md` unchanged.
-- Import `views/index.js`, and `adapter/datasim.js` if the study comes from a datasim file.
+- Import `views/index.js`, and an adapter for the study's source: `adapter/datasim.js` for a datasim
+  file, `adapter/studybuilder.js` for a study that study.builder built.
 - Link each stylesheet in `listViews()[i].stylesheets` as a same-origin `<link rel="stylesheet">`, so a `style-src 'self'` policy is enough.
 - Call `mountView(el, study, { view: '<id>' })`. Any other option goes to the view unchanged.
 - The host owns the clock: call `handle.setDay(day)` as the day changes.
+- The host owns the selection too: call `handle.select({ kind: 'site', id })` or
+  `handle.select({ kind: 'department', id })` when the page selects a site or department, and
+  `handle.select(null)` to clear it. A view that draws it marks it (classic outlines it; under the
+  city, subway and factory pin its card); flow and tree draw no sites, so nothing happens. It never
+  sends `select` back, so a host that echoes selections does not loop. Department ids: the classic
+  city's `headquarters`, `data-hub`, `data-cleaning`, `monitoring`, `safety`, `statistics` and
+  `regulatory` (or the ids in `study.departments`); under the city answers to `headquarters` and
+  `data-cleaning` too (and `lab`).
 - The stage is 960 by 600 and letterboxed, so `el` needs a width.
 - The views are dark in both page color schemes. They use no network, ids, globals or storage.
 
@@ -108,7 +119,18 @@ handle.setDay(100);
 An unknown id throws a `RangeError` that lists the ids. A study that breaks the contract throws
 the view's own `TypeError`.
 
-## The datasim adapter
+## Adapters
+
+An adapter turns one source's study into the study object the views draw. Both are pure (no DOM,
+no network, no clock), give the same output for the same input, and count what they moved or
+dropped in `meta.sourceInfo` instead of throwing.
+
+| Adapter | Source | Entry point |
+|---|---|---|
+| `adapter/datasim.js` | datasim's prebuilt study (`datasim-prebuilt/1`) | `fromDatasimPrebuilt(prebuilt, options)` |
+| `adapter/studybuilder.js` | a study study.builder built, as `StudyBuilder.openStudy` opens it | `fromStudyBuilder(opened, options)` |
+
+### The datasim adapter
 
 `adapter/datasim.js` reads datasim's prebuilt study, an already-parsed object, and returns a study
 object that `validateStudy` accepts:
@@ -139,6 +161,37 @@ study.meta.sourceInfo;                         // what was trimmed, dropped or r
 - The palette and the classic city also accept datasim's `Raw_` table names and event types (`entry`, `query`, `datachg`, `ae`, ...).
 
 The comments in `adapter/datasim.js` give every rule.
+
+### The study.builder adapter
+
+`adapter/studybuilder.js` reads a study that study.builder built: gsm.datasim-style raw tables with
+a date on most rows, a snapshot date and a history of monthly snapshots, but no event log. It makes
+the events from the dated rows, typed and named as the datasim adapter's are, so every view routes
+them the same way:
+
+```js
+import { fromStudyBuilder } from './adapter/studybuilder.js';
+
+const opened = await StudyBuilder.openStudy(file);   // study.builder's own reader
+const study = fromStudyBuilder(opened, { title: 'My study' });
+```
+
+- Days count from the earliest site activation and the study ends on the snapshot date, the same
+  clock a page that plays the built study keeps. A row dated before day 0 counts on day 0, one
+  dated after the snapshot on the last day.
+- Sites are `SITE` rows (id `invid`), ordered by activation. Participants are `SUBJ` rows (id
+  `subjid`): screen failure or enrolled from `ENROLL` (enrolled on that row's date), randomized on
+  the first dose (or a `Randomization` row where a study has one), the arm from `SUBJ`, and
+  completed, withdrew or died from `STUDCOMP`.
+- Events: `site`, `participant`, `enrollment`, `randomization`, `visit`, `lab_panel` (one per
+  participant and lab date, under its visit) with a `lab` per `LB` row, `ae`, `pd`,
+  `treatment_end`, `study_end` and `death`, plus `entry`, `query` and `datachg` for a study that has
+  `DATAENT`, `QUERY` or `DATACHG`. `VS`, `EG` and `QS` rows are written by their visit.
+- Tables are `Raw_<id>` with their own columns, `event_id`, and `row_dt` (the day the replay
+  counts each row on) as the day column. Tables a study lacks are simply absent.
+- Snapshots are the days of the study's history.
+
+The comments in `adapter/studybuilder.js` give every rule.
 
 ## The under-the-city view
 
@@ -474,7 +527,9 @@ views' layout, rows by day, scene, paths, hit test, cards and mount contract, th
 node mapping, visit columns, rows by day, scene, routes, cards and mount contract, using a tiny stand-in document and a
 recording canvas instead of a browser. The datasim tests run the adapter, the replay and the follow
 panel on the vendored study (read from disk) and check the vendored files against their sha256
-values. The demo's data choice runs on the stand-in document with a stub fetch. Source checks hold
+values. The study.builder tests run that adapter on a small made-up study in study.builder's shape,
+mount all six views on it across every day, and check `handle.select` in each view. The demo's data
+choice runs on the stand-in document with a stub fetch. Source checks hold
 core, the views, the adapter, the demo, the pages and the workflow files to the rules below.
 
 ## Rules the code keeps
