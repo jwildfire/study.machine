@@ -76,6 +76,38 @@ panel.setDay(42);
 Pages link `core/stage.css` and `core/follow-panel.css` themselves; the modules never add
 styles or scripts to the page.
 
+## Embedding the views in another page
+
+A host page can offer every view without copying any view code into its own.
+
+- Copy `core/`, `views/`, `adapter/`, `LICENSE`, `NOTICE` and `PROVENANCE.md` unchanged.
+- Import `views/index.js`, and `adapter/datasim.js` if the study comes from a datasim file.
+- Link each stylesheet in `listViews()[i].stylesheets` as a same-origin `<link rel="stylesheet">`, so a `style-src 'self'` policy is enough.
+- Call `mountView(el, study, { view: '<id>' })`. Any other option goes to the view unchanged.
+- The host owns the clock: call `handle.setDay(day)` as the day changes.
+- The stage is 960 by 600 and letterboxed, so `el` needs a width.
+- The views are dark in both page color schemes. They use no network, ids, globals or storage.
+
+```js
+import { listViews, mountView } from './views/index.js';
+import { fromDatasimPrebuilt } from './adapter/datasim.js';
+
+const study = fromDatasimPrebuilt(await (await fetch('prebuilt.json')).json());
+const info = listViews().find((v) => v.id === 'tree');
+for (const href of info.stylesheets) {
+  const link = document.createElement('link');
+  link.rel = 'stylesheet';
+  link.href = href;
+  document.head.appendChild(link);
+}
+const handle = mountView(document.getElementById('host'), study, { view: info.id });
+handle.setDay(100);
+// later: handle.destroy();
+```
+
+An unknown id throws a `RangeError` that lists the ids. A study that breaks the contract throws
+the view's own `TypeError`.
+
 ## The datasim adapter
 
 `adapter/datasim.js` reads datasim's prebuilt study, an already-parsed object, and returns a study
