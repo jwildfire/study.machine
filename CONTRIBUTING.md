@@ -1,0 +1,104 @@
+# Contributing
+
+## Contribute a view
+
+A view is one folder, `views/<id>/`, that draws a simulated study as of any day the host page
+picks. This section says what a view must do, the rules its source keeps, and exactly what a
+pull request that adds one must include. The tests check most of it.
+
+All data must be simulated. Never put real patient, site or study data in a view, its tests, its
+previews or the pull request text. The study in `vendor/` is simulated by sim.data and the test
+fixture is made up; use those.
+
+### The view contract, in brief
+
+The full contract is `core/contract.js`; the README section "The view contract, in short" shows
+its shape. In brief:
+
+- `views/<id>/index.js` exports `meta = { id, name, pixel, version }` and
+  `mount(el, study, options)`.
+  - `id` is the folder's name: lower-case letters, digits and dashes, and not taken.
+  - `pixel` is `false` for a vector view laid out at 960 x 600, `true` for pixel art drawn at
+    480 x 300 and shown at 2x.
+  - `version` is `CONTRACT_VERSION` from `core/contract.js`.
+- `mount` draws into `el` only (usually on a stage from `core/stage.js`) and returns a handle:
+  - `setDay(day)`: draw the study as of the end of that day. Days may come in any order, so the
+    picture for a day depends on that day alone.
+  - `follow(participantId)`: highlight one participant, or `null` for no one.
+  - `on('select', fn)`: tell the host what a person clicked, as `{ kind, id }`; returns `off()`.
+    `setDay` and `follow` never send `select`.
+  - `destroy()`: remove everything the view added and stop every timer and listener.
+- The view reads only the study object (`core/study.js`) and the replay (`core/replay.js`). It
+  must work on the vendored sim.data study and on the made-up fixture
+  (`test/fixtures/tiny-study.js`), whose tables have other names: look tables and columns up by
+  name and skip what is missing.
+
+### The rules a view's source keeps
+
+`test/hygiene.test.js` holds every file in `views/` to these rules:
+
+- No network or storage: no `fetch`, `XMLHttpRequest`, `WebSocket`, `EventSource`,
+  `sendBeacon`, `localStorage`, `sessionStorage`, `indexedDB` or cookies.
+- No code from strings: no `eval`, `new Function`, string timers or dynamic `import()`.
+- No HTML strings: no `innerHTML`, `outerHTML`, `insertAdjacentHTML` or `document.write`. Make
+  elements with `createDom` from `core/dom.js`, and put text from data in as text.
+- Touch only `el` and what the view made: no global `document`, `window` or `globalThis`, no
+  document-level queries, and nothing set on the window.
+- No element ids and no `style` attributes: a view may be mounted twice on one page. Use classes,
+  and `style.setProperty` for computed values.
+- Imports are fixed relative paths: `./<file>.js` or `./<folder>/<file>.js` inside the view's
+  folder, or `../../core/<module>.js`. Nothing else.
+- No local home-directory paths in any file.
+
+Beyond the tests, by convention: a `/** ... */` comment above every export, file names in
+lower-case letters and dashes, every CSS selector scoped with a `.sm-<id>-` class, no `@import`
+or `url(...)` in the stylesheet (except `data:` images), and colors named in a legend or label.
+
+### What a pull request adding a view includes
+
+1. `views/<id>/`: `index.js`, any other modules, and the stylesheet `<id>.css` if the view has one.
+2. `views/index.js`: an `import * as <name> from './<id>/index.js';` line after the others, and
+   `Object.freeze({ view: <name>, css: '<id>/<id>.css' })` (or `css: null`) at the end of `VIEWS`.
+   `<name>` is the id in camel case.
+3. `index.html`: a card for the view at the end of the preview list, in the same order as
+   `VIEWS`, in the same form as the others: a link to `demo/?view=<id>`, a `<picture>` whose
+   `<source media="(prefers-reduced-motion: reduce)">` names the still, and an `<img>` of the
+   GIF with `width="480" height="300"` and one sentence of alt text.
+4. `demo/previews/<id>.gif`: an animated GIF, 480 x 300, a few seconds of the view playing in the
+   demo, and `demo/previews/<id>.png`: a still PNG, 480 x 300. Record them from the demo with any
+   recorder. `test/front-page.test.js` checks that both are there and are a GIF and a PNG.
+5. `README.md`: a row for `views/<id>/` in the table under "What is here", after the other views.
+6. `PROVENANCE.md`: a section for the view, after the other views' sections: original to this
+   repository, or ported or copied from where, under which license, and what was changed.
+7. `test/<id>.test.js`: tests in the style of the other per-view tests: at least that `meta`
+   passes `checkView`, that `VIEWS` lists the view with its stylesheet, and that on the fixture and
+   on the vendored study a day looks the same however it was reached, `setDay` and `follow` send
+   no `select`, and `destroy` empties the element. Use `test/helpers/fake-dom.js` for the document.
+8. `test/hygiene.test.js`: add `'<id>'` to the list of view folders in the test "views keep the
+   same rules as core".
+9. Where a test counts the views (for example `test/embed.test.js`, when it is there), raise the
+   count by one.
+
+Optional but welcome: a short README section on the view, like the other views have, and the
+view's name added where the README and the demo text list the views.
+
+### Run the tests
+
+A recent Node; nothing to install. From the repository's top folder:
+
+```sh
+node --test test/*.test.js
+```
+
+Every test must pass. Then open the demo on the view (`demo/?view=<id>`, served as the README's
+"Running the demo" says) and look: it draws, the day slider changes it, going back to a day gives
+the same picture, and clicking a mark follows that participant.
+
+### Made with Sim Study's /sim.study.viz
+
+Sim Study (https://github.com/jwildfire/sim.study) has a Claude Code skill, `/sim.study.viz`,
+that makes a view from a plain-language prompt in a local playground and serves it on your own
+computer. Its `contribute <id>` command prepares the files above in the playground: the view
+folder, `test/<id>.test.js`, the lines for `views/index.js`, `index.html`, `README.md` and
+`PROVENANCE.md`, and a `CHECKLIST.md` that follows this section. It writes files only. You make
+the previews, copy the files into your own fork, run the tests and open the pull request yourself.
