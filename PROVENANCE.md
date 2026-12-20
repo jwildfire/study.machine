@@ -160,3 +160,6 @@ The study object keeps the raw table names of the data it is given; nothing here
 - The palette and the classic city also accept datasim's `Raw_` names and event types: a `Raw_` table with no entry of its own uses the entry without the prefix, and datasim's event types `ae`, `entry`, `query`, `datachg`, `pd` and `lab` use the lane of `adverse_event`, `data_entry`, `data_query`, `data_change`, `deviation` and `lab_panel`.
 - The palette also lists two planned tables, `BURDEN` and `SDRWORKLOAD`, that datasim v0.1.0
   does not write.
+- Studies that study.builder builds (with gsm.datasim) also have `EG` (ECG) and `QS`
+  (questionnaire) raw tables. The study.builder adapter names every raw table `Raw_<id>`, as datasim
+  does, and the palette gives `EG` and `QS` colors of their own.

@@ -49,11 +49,11 @@ test('statuses each have one color and one name', () => {
   for (const c of colors) assert.match(c, HEX);
 });
 
-test('every datasim table, and the two planned ones, has its own color', () => {
+test('every datasim table, the two planned ones and study.builder\'s EG and QS have their own color', () => {
   const expected = [
     'Raw_AE', 'AntiCancer', 'Baseline', 'ConMeds', 'Consents', 'DATACHG', 'DATAENT', 'Death', 'ENROLL', 'IE', 'LB',
     'OverallResponse', 'PD', 'PK', 'QUERY', 'Randomization', 'SDRGCOMP', 'SITE', 'STUDCOMP', 'STUDY', 'SUBJ', 'VISIT', 'VS',
-    'BURDEN', 'SDRWORKLOAD',
+    'BURDEN', 'SDRWORKLOAD', 'EG', 'QS',
   ];
   assert.deepEqual([...TABLES].sort(), expected.sort());
   assert.deepEqual(Object.keys(TABLE_COLORS).sort(), expected.sort());
