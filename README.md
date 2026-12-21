@@ -304,8 +304,9 @@ reads only the study object and `createReplay(study)`.
 - Rows in each raw table: one bar per table (23 for datasim), labeled by its name without `Raw_`,
   on one row when every name fits, else on two rows, each name cut with a dot to the room two rows
   give it. When the bars are too narrow for their counts (about 40 tables or more), the counts
-  under them are left out and the cards give them. Bars rise linearly against the
-  largest table, and stand in the order of the place or node that writes most of their rows.
+  under them are left out and the cards give them. Each bar rises linearly against its own
+  table's total at the close of the study, so every bar ends full; the counts under the bars
+  give the real sizes. Bars stand in the order of the place or node that writes most of their rows.
   Thin links join each writer to its tables. Where rows start from, by event type: screening for
   `participant`, `screening`, `ie`, `baseline` and visits before the enrollment day; enrollment
   for `enrollment` and `randomization`; the visit columns for later visits; labs also for `lab`

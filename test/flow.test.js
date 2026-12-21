@@ -332,6 +332,63 @@ test('bar counts equal the replay\'s counts, every day, on both studies', () => 
   assert.equal(barHeight(0, 10), 0);
   assert.equal(barHeight(10, 10), LAYOUT.barBase - LAYOUT.barTop);
   assert.equal(barHeight(1, 100000), 1, 'at least 1 once a table has a row');
+  assert.equal(barHeight(5, 0), LAYOUT.barBase - LAYOUT.barTop, 'a zero total does not divide by zero');
+  assert.equal(barHeight(0, 0), 0);
+});
+
+// each bar fills against its own table's total, not the largest table's
+const barRect = (m, table) => m.target(`Table ${table}:`).byClass('sm-flow-bar')[0];
+const r1 = (v) => Math.round(v * 10) / 10;
+
+test('each bar fills against its own table total: full on the last day, rows over total before', () => {
+  const full = LAYOUT.barBase - LAYOUT.barTop;
+  for (const [name, study, world, replay] of BOTH) {
+    const m = mounted(study);
+    m.handle.setDay(replay.lastDay);
+    for (const b of world.bars) {
+      const h = Number(barRect(m, b.table).getAttribute('height'));
+      assert.equal(h, b.total > 0 ? r1(full) : 0, `${name}: ${b.table} on the last day`);
+    }
+    const mid = Math.floor(replay.lastDay / 2);
+    m.handle.setDay(mid);
+    for (const b of world.bars) {
+      const n = replay.at(mid).counts[b.table] || 0;
+      const h = Number(barRect(m, b.table).getAttribute('height'));
+      assert.equal(h, r1(barHeight(n, b.total)), `${name}: ${b.table} mid-study`);
+      if (b.total > 0 && n > 0) assert.ok(Math.abs(h - (full * n) / b.total) <= 1, `${name}: ${b.table} is rows so far over its own total`);
+    }
+    m.handle.destroy();
+  }
+});
+
+test('the followed participant\'s part never exceeds its bar, on the same per-table scale', () => {
+  const m = mounted(datasim);
+  m.handle.follow('S0014');
+  for (const d of [100, 200, datasimReplay.lastDay]) {
+    m.handle.setDay(d);
+    for (const b of datasimWorld.bars) {
+      const g = m.target(`Table ${b.table}:`);
+      const bar = Number(g.byClass('sm-flow-bar')[0].getAttribute('height'));
+      const mine = Number(g.byClass('sm-flow-mine')[0].getAttribute('height'));
+      assert.ok(mine <= bar + 1e-9, `${b.table} day ${d}: ${mine} within ${bar}`);
+      const theirs = Math.min(datasimReplay.at(d).counts[b.table] || 0, rowsOf(datasimWorld, b.table, 'S0014', d));
+      assert.equal(mine, theirs > 0 ? r1(Math.max(1.5, barHeight(theirs, b.total))) : 0, `${b.table} day ${d}`);
+    }
+  }
+  m.handle.destroy();
+});
+
+test('a table with no rows draws an empty bar and nothing throws', () => {
+  const study = tinyStudy();
+  const last = Object.keys(study.tables).pop();
+  study.tables = { ...study.tables, [last]: { ...study.tables[last], rows: [] } };
+  const world = buildWorld(study);
+  const empty = world.bars.find((b) => b.total === 0);
+  assert.ok(empty, 'one table is empty');
+  const m = mounted(study);
+  m.handle.setDay(createReplay(study).lastDay);
+  assert.equal(Number(barRect(m, empty.table).getAttribute('height')), 0);
+  m.handle.destroy();
 });
 
 test('the scene for a day does not depend on the days before it', () => {
@@ -846,7 +903,7 @@ test('snapshot ticks show only when the study has snapshots', () => {
   const lb = fx.target('Table LB:').byClass('sm-flow-snap')[0];
   assert.equal(lb.getAttribute('visibility'), 'visible');
   const atSnap = fixtureReplay.at(60).counts.LB;
-  assert.equal(Number(lb.getAttribute('y1')), Math.round((LAYOUT.barBase - barHeight(atSnap, fixtureWorld.maxTotal)) * 10) / 10);
+  assert.equal(Number(lb.getAttribute('y1')), Math.round((LAYOUT.barBase - barHeight(atSnap, fixtureWorld.totals.get('LB'))) * 10) / 10);
   assert.equal(fx.host.byClass('sm-flow-strip-snap').length, 2);
   fx.handle.destroy();
 });

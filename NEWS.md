@@ -1,3 +1,23 @@
+# study.machine 0.2.1
+
+- Flow chart: each raw table's bar now fills against that table's own total at the close of the
+  study, not against the largest table. Before, one big table (labs) filled a little and the rest
+  stayed slivers; now every bar ends full on the last day. The counts under the bars still give
+  the real sizes. The followed participant's part of a bar and the dashed snapshot tick use the
+  same per-table scale, so they sit inside the bar where they belong.
+- The other views (under the city, subway, factory, tree) are unchanged: their tanks and platforms
+  still fill against the largest table.
+- `barHeight(count, total)` now takes the table's own total as its second argument.
+
+Checked: `node --test test/*.test.js` passes, with new tests that every non-empty table's bar is full
+on the last day, that mid-study heights are rows so far over the table's own total, that the followed
+participant's part never exceeds its bar, that the snapshot tick sits at its rows over the table's
+total, and that a table with no rows draws empty without an error. The flow chart was also opened in
+a real browser on the sim.data study (early, middle and last day) with no console errors.
+
+Not checked: the front page's flow.gif and flow.png previews were not regenerated and still show the
+old scale.
+
 # study.machine 0.2.0
 
 - A study.builder adapter, `adapter/studybuilder.js`: `fromStudyBuilder(opened, options)` turns a
