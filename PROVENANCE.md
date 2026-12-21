@@ -186,3 +186,10 @@ The study object keeps the raw table names of the data it is given; nothing here
 - Studies that study.builder builds (with gsm.datasim) also have `EG` (ECG) and `QS`
   (questionnaire) raw tables. The study.builder adapter names every raw table `Raw_<id>`, as datasim
   does, and the palette gives `EG` and `QS` colors of their own.
+
+## Portfolio
+
+The drawings, styles, calendar and layout under `portfolio/` adapt the corresponding
+top-level files from [Sim Study at 66591a7](https://github.com/jwildfire/sim.study/tree/66591a76af5e7c6267b07d1d4117b5a25bac89a4)
+under Apache-2.0. The collection takes prepared data from its host. The single-study
+town uses Classic's geometry and replay. The art is original procedural drawing.

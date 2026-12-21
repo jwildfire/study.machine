@@ -8,6 +8,7 @@
   "main": "core/index.js",
   "exports": {
     ".": "./core/index.js",
+    "./portfolio": "./portfolio/index.js",
     "./views": "./views/index.js",
     "./adapter/datasim": "./adapter/datasim.js",
     "./adapter/studybuilder": "./adapter/studybuilder.js"

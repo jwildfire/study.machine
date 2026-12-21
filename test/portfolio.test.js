@@ -1,0 +1,52 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { calendar, mountMap, town } from '../portfolio/index.js';
+import { checkView, checkHandle } from '../core/contract.js';
+import { tinyStudy } from './fixtures/tiny-study.js';
+import { createFakeDocument } from './helpers/fake-dom.js';
+
+test('town accepts one v0 study, selects silently and cleans up only its mount', () => {
+  const doc = createFakeDocument(), el = doc.createElement('div');
+  assert.deepEqual(checkView(town), []);
+  const study = tinyStudy();
+  const first = town.mount(el, study), next = town.mount(el, study, { reducedMotion:true });
+  assert.deepEqual(checkHandle(first), []);
+  const picks = [];
+  first.on('select', s=>picks.push(s));
+  first.setDay(50);
+  const then = el.textContent;
+  first.setDay(0);
+  assert.notEqual(el.textContent,then);
+  first.setDay(50);
+  assert.equal(el.textContent,then);
+  first.follow('P001');
+  first.select({kind:'site',id:'S02'});
+  assert.equal(el.byClass('pf-site')[1].getAttribute('aria-pressed'),'true');
+  assert.deepEqual(picks,[]);
+  el.byClass('pf-site')[0].dispatch('click');
+  assert.deepEqual(picks,[{kind:'site',id:'S01'}]);
+  first.destroy(); first.destroy();
+  assert.equal(el.byClass('pf-valley').length,1);
+  next.destroy();
+  assert.equal(el.childNodes.length,0);
+  assert.deepEqual(doc.forbidden,[]);
+});
+
+test('two maps share a calendar but own their days, navigation and DOM', () => {
+  const doc = createFakeDocument(), el = doc.createElement('div');
+  const series = {start:0,analysis:1,days:[{status:'Startup',enrolled:0,sites:0},{status:'Analysis done',enrolled:1,sites:1}]};
+  const rows = [{id:'a',country:'One',name:'<study>',series,target:1}];
+  const clock = calendar(rows), seen=[];
+  const a = mountMap(el, rows, {clock,navigate:id=>seen.push(id)});
+  const b = mountMap(el, rows, {clock});
+  const initial = el.textContent;
+  a.setDay(1);
+  assert.notEqual(a.root.textContent,b.root.textContent);
+  a.setDay(0);
+  assert.equal(el.textContent,initial);
+  el.byClass('pf-city')[0].dispatch('click');
+  assert.deepEqual(seen,['a']);
+  a.destroy(); a.destroy(); b.destroy();
+  assert.equal(el.childNodes.length,0);
+  assert.deepEqual(doc.forbidden,[]);
+});
