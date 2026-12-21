@@ -233,15 +233,18 @@ test('every HTML page carries the content security policy and no inline code or 
   const policy = (extra) =>
     `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; ${extra}base-uri 'none'; form-action 'none'">`;
   const csp = policy('');
+  // the homepage may also load its fonts from its own origin (vendor/fonts/); nothing else differs
+  const homeCsp = policy("font-src 'self'; ");
   // the demo may also fetch from its own origin (the vendored datasim study); nothing else differs
   const demoCsp = policy("connect-src 'self'; ");
+  assert.equal(homeCsp.replace("font-src 'self'; ", ''), csp, 'the homepage policy is the base policy plus font-src only');
   const pages = files.filter((f) => extname(f) === '.html');
   assert.ok(pages.some((f) => relative(ROOT, f) === 'index.html'));
   assert.ok(pages.some((f) => relative(ROOT, f) === join('demo', 'index.html')));
   for (const file of pages) {
     const src = readFileSync(file, 'utf8');
     const rel = relative(ROOT, file);
-    const want = rel === join('demo', 'index.html') ? demoCsp : csp;
+    const want = rel === join('demo', 'index.html') ? demoCsp : rel === 'index.html' ? homeCsp : csp;
     assert.ok(src.includes(want), `${rel} lacks the CSP meta`);
     assert.equal((src.match(/Content-Security-Policy/g) || []).length, 1, `${rel} has one policy`);
     assert.doesNotMatch(src, /<script(?![^>]*\bsrc=)[^>]*>/i, `${rel} has an inline script`);

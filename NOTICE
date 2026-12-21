@@ -15,3 +15,14 @@ unchanged from datasim (now sim.data, https://github.com/jwildfire/sim.data), ta
 commit 7aaaed49509b3fc69257f6bef59d38b49c98e433, licensed under the Apache
 License, Version 2.0. prebuilt.json is a simulated study; none of it comes from
 a real study, site or person. See vendor/datasim/0.1.0/SOURCE.md.
+
+The files under vendor/rainbow-hex/ (rainbow-hex.css, rainbow-hex-tokens.css,
+hex-mark.svg and LICENSE) are copied unchanged from rainbow-hex
+(https://github.com/jwildfire/rainbow-hex), version 1.1, commit
+c68361e42652371bf28d3130cd576eb4439d3a05, licensed under the MIT License (see
+vendor/rainbow-hex/LICENSE and vendor/rainbow-hex/SOURCE.md).
+
+The font files under vendor/fonts/ (Instrument Sans, Instrument Serif and
+IBM Plex Mono, Latin subsets) are copied unchanged from the Fontsource npm
+packages, version 5.3.0, and are licensed under the SIL Open Font License,
+Version 1.1 (see vendor/fonts/LICENSE-*.txt and vendor/fonts/SOURCE.md).

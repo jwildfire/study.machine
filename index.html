@@ -2,36 +2,38 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>study.machine</title>
+<link rel="icon" href="vendor/rainbow-hex/hex-mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="vendor/rainbow-hex/rainbow-hex.css">
 <link rel="stylesheet" href="index.css">
 </head>
 <body>
 <header class="site-header">
-  <a class="site-brand" href="./">Study Machine</a>
+  <a class="site-brand" href="./"><img src="vendor/rainbow-hex/hex-mark.svg" alt="" width="24" height="24">Study Machine</a>
   <a class="repo-link" href="https://github.com/jwildfire/study.machine" aria-label="GitHub repository" title="GitHub repository"><svg viewBox="0 0 16 16" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a>
 </header>
 <main class="home">
   <h1>study.machine</h1>
   <p>Views that replay a simulated clinical study day by day, behind one small contract.</p>
   <p>A study (sites, participants, events and the raw tables those events wrote) goes in. A view draws it on a fixed 960 x 600 stage as of any day, forwards or backwards. The page around it owns the clock and a side panel that follows one participant.</p>
-  <p class="home-go"><a href="demo/">Open the demo</a></p>
+  <p class="home-go"><a class="btn" href="demo/">Open the demo</a></p>
   <section class="gallery" aria-labelledby="views-heading">
   <h2 id="views-heading">The views</h2>
   <p>Each preview opens the demo on that view.</p>
   <ul class="gallery-grid">
-    <li><a href="demo/?view=classic"><picture><source media="(prefers-reduced-motion: reduce)" srcset="demo/previews/classic.png"><img src="demo/previews/classic.gif" width="480" height="300" loading="lazy" alt="Classic city: an isometric pixel city with one tower per site and the sponsor&#39;s departments in the middle, replaying the simulated study."></picture><span>Classic city</span></a></li>
-    <li><a href="demo/?view=under-city"><picture><source media="(prefers-reduced-motion: reduce)" srcset="demo/previews/under-city.png"><img src="demo/previews/under-city.gif" width="480" height="300" loading="lazy" alt="Under the city: site towers above ground and, below it, the database, where each raw table is a tank that fills as rows are written."></picture><span>Under the city</span></a></li>
-    <li><a href="demo/?view=subway"><picture><source media="(prefers-reduced-motion: reduce)" srcset="demo/previews/subway.png"><img src="demo/previews/subway.gif" width="480" height="300" loading="lazy" alt="Subway map: participants ride a line from screening through visits to the end of the study, and every row drops onto its table&#39;s platform."></picture><span>Subway map</span></a></li>
-    <li><a href="demo/?view=flow"><picture><source media="(prefers-reduced-motion: reduce)" srcset="demo/previews/flow.png"><img src="demo/previews/flow.gif" width="480" height="300" loading="lazy" alt="Flow chart: participants rest at their step in the study, events are counted, and each raw table&#39;s bar grows as rows arrive."></picture><span>Flow chart</span></a></li>
-    <li><a href="demo/?view=factory"><picture><source media="(prefers-reduced-motion: reduce)" srcset="demo/previews/factory.png"><img src="demo/previews/factory.gif" width="480" height="300" loading="lazy" alt="Factory: a pixel-art marble run where every row drops into its table&#39;s tank and the outcome bins fill."></picture><span>Factory</span></a></li>
-    <li><a href="demo/?view=tree"><picture><source media="(prefers-reduced-motion: reduce)" srcset="demo/previews/tree.png"><img src="demo/previews/tree.gif" width="480" height="300" loading="lazy" alt="Christmas tree: participants are lights that step down the tree at each visit, and every row falls into a present."></picture><span>Christmas tree</span></a></li>
+    <li><a class="card" href="demo/?view=classic"><picture><source media="(prefers-reduced-motion: reduce)" srcset="demo/previews/classic.png"><img src="demo/previews/classic.gif" width="480" height="300" loading="lazy" alt="Classic city: an isometric pixel city with one tower per site and the sponsor&#39;s departments in the middle, replaying the simulated study."></picture><span>Classic city</span></a></li>
+    <li><a class="card" href="demo/?view=under-city"><picture><source media="(prefers-reduced-motion: reduce)" srcset="demo/previews/under-city.png"><img src="demo/previews/under-city.gif" width="480" height="300" loading="lazy" alt="Under the city: site towers above ground and, below it, the database, where each raw table is a tank that fills as rows are written."></picture><span>Under the city</span></a></li>
+    <li><a class="card" href="demo/?view=subway"><picture><source media="(prefers-reduced-motion: reduce)" srcset="demo/previews/subway.png"><img src="demo/previews/subway.gif" width="480" height="300" loading="lazy" alt="Subway map: participants ride a line from screening through visits to the end of the study, and every row drops onto its table&#39;s platform."></picture><span>Subway map</span></a></li>
+    <li><a class="card" href="demo/?view=flow"><picture><source media="(prefers-reduced-motion: reduce)" srcset="demo/previews/flow.png"><img src="demo/previews/flow.gif" width="480" height="300" loading="lazy" alt="Flow chart: participants rest at their step in the study, events are counted, and each raw table&#39;s bar grows as rows arrive."></picture><span>Flow chart</span></a></li>
+    <li><a class="card" href="demo/?view=factory"><picture><source media="(prefers-reduced-motion: reduce)" srcset="demo/previews/factory.png"><img src="demo/previews/factory.gif" width="480" height="300" loading="lazy" alt="Factory: a pixel-art marble run where every row drops into its table&#39;s tank and the outcome bins fill."></picture><span>Factory</span></a></li>
+    <li><a class="card" href="demo/?view=tree"><picture><source media="(prefers-reduced-motion: reduce)" srcset="demo/previews/tree.png"><img src="demo/previews/tree.gif" width="480" height="300" loading="lazy" alt="Christmas tree: participants are lights that step down the tree at each visit, and every row falls into a present."></picture><span>Christmas tree</span></a></li>
   </ul>
   </section>
-  <p class="home-note">The demo plays the simulated study from sim.data (released as datasim 0.1.0) by default, or a small hand-written fixture. All study data here is simulated or made up.</p>
-  <ul class="home-links">
+  <p class="home-note callout">The demo plays the simulated study from sim.data (released as datasim 0.1.0) by default, or a small hand-written fixture. All study data here is simulated or made up.</p>
+  <ul class="home-links hexlist">
     <li><a href="core/contract.js">The view contract</a> (source)</li>
     <li>License: Apache-2.0. The classic city is ported from Sim Study under the same license; the repository's PROVENANCE.md says which lines and what changed.</li>
   </ul>

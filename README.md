@@ -34,12 +34,13 @@ datasim was renamed sim.data on 19 Dec 2026 (https://github.com/jwildfire/sim.da
 | `adapter/datasim.js` | Turns datasim's prebuilt study (`datasim-prebuilt/1`) into a study object. Pure: no DOM, no network. |
 | `adapter/studybuilder.js` | Turns a study that study.builder built (as `StudyBuilder.openStudy` opens it) into a study object. Pure: no DOM, no network. |
 | `vendor/datasim/0.1.0/` | datasim 0.1.0's prebuilt study and license, copied unchanged (see `SOURCE.md` there). |
+| `vendor/rainbow-hex/`, `vendor/fonts/` | The landing page's look: rainbow-hex 1.1 and three font files, copied unchanged (see `SOURCE.md` in each). |
 | `demo/` | A host page: data picker, view picker, clock, stage and follow panel. |
 | `index.html` | The landing page, linking to the demo. |
 | `test/` | Tests, and two tiny hand-written studies used by them (`test/fixtures/tiny-study.js`, and `test/fixtures/tiny-built-study.js` in study.builder's shape). |
 | `.github/workflows/` | CI (`check.yaml`, job `views-check`: the tests on Node 22) and the Pages deploy (`pages.yaml`). |
 | `hosts.md` | Every outside host the repository or its CI touches, and why. |
-| `PROVENANCE.md` | Where the classic city, the under-the-city view, the subway map, the flow chart, the factory, the Christmas tree, the vendored datasim study and the table names come from. |
+| `PROVENANCE.md` | Where the classic city, the under-the-city view, the subway map, the flow chart, the factory, the Christmas tree, the vendored datasim study, the landing page's look and the table names come from. |
 
 ## The view contract, in short
 
@@ -546,4 +547,5 @@ core, the views, the adapter, the demo, the pages and the workflow files to the 
 
 Apache-2.0. See `LICENSE` and `NOTICE`. The classic city is ported from Sim Study under the same
 license; `PROVENANCE.md` records the source and the changes. The files in `vendor/datasim/0.1.0/`
-are copied unchanged from datasim v0.1.0, also Apache-2.0.
+are copied unchanged from datasim v0.1.0, also Apache-2.0. `vendor/rainbow-hex/` is MIT and the
+font files in `vendor/fonts/` are under the SIL Open Font License 1.1; see `NOTICE`.

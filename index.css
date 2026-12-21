@@ -1,59 +1,125 @@
-/* The landing page. System fonts only. */
+/* The landing page, on rainbow-hex 1.1 (vendor/rainbow-hex/, MIT), the look
+   sim.data's site uses. index.html links rainbow-hex.css for its components
+   (.card, .btn, .callout, ul.hexlist); this file imports the tokens (colours
+   and type) and keeps the page's own rules: the three typefaces served from
+   vendor/fonts/, the header with the mark and its faded honeycomb band, and
+   the same layout as before. study.machine's own colour (--dept) is blue,
+   spec-4. Links and the main button are rainbow-hex plum. Light and dark
+   follow the system. No outside host: every file is served from the site.
+   Some rules (the header band, the @font-face blocks, the dark accent and
+   band values) are adapted from sim.data's site/assets/site.css; see
+   PROVENANCE.md. */
+@import url("vendor/rainbow-hex/rainbow-hex-tokens.css");
+
+@font-face {
+  font-family: "Instrument Sans";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400 700;
+  src: url("vendor/fonts/instrument-sans-latin-wght-normal.woff2") format("woff2-variations"),
+       url("vendor/fonts/instrument-sans-latin-wght-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Instrument Serif";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url("vendor/fonts/instrument-serif-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 500;
+  src: url("vendor/fonts/ibm-plex-mono-latin-500-normal.woff2") format("woff2");
+}
+
+:root {
+  color-scheme: light dark;
+  --dept: var(--spec-4);
+  --accent-fg: #ffffff;
+  --band-op: 0.5;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --accent-fg: #14161a; --band-op: 0.2; }
+}
+:root[data-theme="dark"] { --accent-fg: #14161a; --band-op: 0.2; }
 
 body {
   margin: 0;
-  background: #15171a;
-  color: #f6f3ea;
-  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 16px;
+  line-height: 1.6;
 }
 
+a { text-underline-offset: 0.18em; }
+
+/* Header: sim.data's, the mark beside the name over one faded band of
+   honeycomb (a .hexband.fade, 56px, drawn from the tokens' --spec and
+   --hexfield). Its content lines up with the page below, as before. */
 .site-header {
+  position: relative;
+  isolation: isolate;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  max-width: 64rem;
-  margin: 0 auto;
-  padding: 12px 20px 0;
+  gap: 0.5rem 1rem;
+  padding: 0.4rem max(20px, calc((100% - 64rem) / 2));
+  border-bottom: 1px solid var(--rule);
+}
+.site-header::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 56px;
+  z-index: -1;
+  opacity: var(--band-op);
+  pointer-events: none;
+  background: var(--spec);
+  -webkit-mask-image: var(--hexfield), linear-gradient(#000, transparent);
+  mask-image: var(--hexfield), linear-gradient(#000, transparent);
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+  -webkit-mask-size: 13.856px 24px, 100% 100%;
+  mask-size: 13.856px 24px, 100% 100%;
+  -webkit-mask-repeat: repeat, no-repeat;
+  mask-repeat: repeat, no-repeat;
 }
 
-.site-brand {
-  color: #f6f3ea;
-  font-weight: 600;
-  text-decoration: none;
-}
-
+.site-brand,
+.site-brand:visited,
 .site-brand:hover {
-  color: #9fc3e8;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font: 400 1.45rem/1 var(--serif);
+  letter-spacing: -0.01em;
+  color: var(--ink);
+  text-decoration: none;
+  white-space: nowrap;
 }
+.site-brand img { width: 1.4rem; height: 1.4rem; }
 
-.site-brand:focus-visible {
-  outline: 2px solid #ffe36b;
-  outline-offset: 2px;
-}
-
-.repo-link {
+.repo-link,
+.repo-link:visited {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex: none;
-  padding: 6px;
-  border-radius: 6px;
-  color: inherit;
+  padding: 0.4rem;
+  border-radius: 99px;
+  color: var(--soft);
   line-height: 0;
 }
+.repo-link:hover { background: var(--accent-soft); color: var(--accent); }
 
-.repo-link:hover {
-  background: #2c3036;
-  color: #9fc3e8;
-}
-
-.repo-link:focus-visible {
-  outline: 2px solid #ffe36b;
-  outline-offset: 2px;
-}
-
+/* The page: a reading-width intro over a wider gallery, as before.
+   rainbow-hex.css sizes every box border-box; .home keeps content-box so its
+   64rem is the width of the content, as it was. */
 .home {
+  box-sizing: content-box;
   max-width: 64rem;
   margin: 0 auto;
   padding: 24px 20px 48px;
@@ -65,38 +131,45 @@ body {
   margin-right: auto;
 }
 
+/* rainbow-hex.css sets tight paragraph and list margins for dense pages;
+   keep this page's own spacing. */
+.home p,
+.home-links {
+  margin-top: 1em;
+  margin-bottom: 1em;
+}
+
 .home h1 {
   margin: 0 0 12px;
-  font-size: 28px;
+  font-size: 2.6rem;
+  line-height: 1.08;
 }
 
-a {
-  color: #9fc3e8;
+/* The call to action: rainbow-hex's .btn, filled plum as sim.data's main button. */
+.home-go .btn,
+.home-go .btn:visited {
+  padding: 0.5rem 1rem;
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-fg);
+  font: 500 0.82rem/1.2 var(--mono);
+  letter-spacing: 0.02em;
+}
+.home-go .btn:hover {
+  border-color: var(--accent-deep);
+  background: var(--accent-deep);
+  color: var(--accent-fg);
 }
 
-.home-go a {
-  display: inline-block;
-  padding: 8px 16px;
-  border-radius: 6px;
-  background: #f6f3ea;
-  color: #15171a;
-  font-weight: 600;
-  text-decoration: none;
-}
+/* The note is a rainbow-hex .callout (the one line that matters, on its own),
+   in place of the old yellow text: the spectrum never colours text. */
 
-.home-go a:focus-visible {
-  outline: 2px solid #ffe36b;
-  outline-offset: 2px;
-}
-
-.home-note {
-  color: #ffe36b;
-}
-
+/* The small print: soft text, hex bullets in the page's colour (ul.hexlist). */
 .home-links {
-  padding-left: 1.2em;
-  color: #8f99a5;
+  color: var(--soft);
+  font-size: 0.9rem;
 }
+.home-links li { margin: 0.3rem 0; }
 
 /* The preview gallery: wider than the intro text. */
 .gallery {
@@ -106,8 +179,10 @@ a {
 
 .gallery h2 {
   margin: 0 0 8px;
-  font-size: 22px;
+  font-size: 1.6rem;
 }
+
+.gallery > p { color: var(--soft); }
 
 .gallery-grid {
   display: grid;
@@ -117,6 +192,7 @@ a {
   padding: 0;
   list-style: none;
 }
+.gallery-grid li { margin: 0; }
 
 @media (min-width: 48rem) {
   .gallery-grid {
@@ -124,23 +200,19 @@ a {
   }
 }
 
-.gallery-grid a {
+/* Each view is a rainbow-hex .card: the page's colour on the left edge. */
+.gallery-grid .card,
+.gallery-grid .card:visited {
   display: block;
-  padding: 8px;
-  border: 1px solid #2c3036;
-  border-radius: 8px;
-  color: #f6f3ea;
-  font-weight: 600;
+  padding: 10px 12px 12px;
+  color: var(--ink);
   text-decoration: none;
 }
-
-.gallery-grid a:hover {
-  border-color: #9fc3e8;
-}
-
-.gallery-grid a:focus-visible {
-  outline: 2px solid #ffe36b;
-  outline-offset: 2px;
+.gallery-grid .card:hover {
+  border-color: var(--accent);
+  border-left-color: var(--dept);
+  box-shadow: 0 1px 2px var(--shadow), 0 10px 24px -12px var(--shadow);
+  color: var(--accent);
 }
 
 .gallery-grid picture {
@@ -153,4 +225,19 @@ a {
   height: auto;
   margin-bottom: 8px;
   border-radius: 4px;
+}
+
+.gallery-grid span {
+  display: block;
+  font: 400 1.3rem/1.2 var(--serif);
+  letter-spacing: -0.01em;
+}
+
+/* Phones: the name and the GitHub icon stay on one row, as on sim.data. */
+@media (max-width: 34rem) {
+  .home h1 { font-size: 2.1rem; }
+  .site-header { padding-top: 0.5rem; padding-bottom: 0.5rem; gap: 0.25rem 0.4rem; }
+  .site-brand, .site-brand:visited, .site-brand:hover { font-size: 1.3rem; gap: 0.4rem; }
+  .site-brand img { width: 1.25rem; height: 1.25rem; }
+  .repo-link { padding: 0.3rem; }
 }
