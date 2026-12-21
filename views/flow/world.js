@@ -928,17 +928,18 @@ export function buildWorld(study) {
 }
 
 /**
- * How tall a table's bar stands, in stage units: in proportion to the
- * largest table, at least 1 once it has a row.
+ * How tall a table's bar stands, in stage units: in proportion to that
+ * table's own total at the close of the study (so every bar ends full), at
+ * least 1 once it has a row.
  *
- * @param {number} count     Rows.
- * @param {number} maxTotal  Rows in the largest table over the whole study.
+ * @param {number} count  Rows.
+ * @param {number} total  Rows in this table over the whole study.
  * @returns {number}
  */
-export function barHeight(count, maxTotal) {
+export function barHeight(count, total) {
   if (!(count > 0)) return 0;
   const full = LAYOUT.barBase - LAYOUT.barTop;
-  return Math.max(1, Math.min(full, (full * count) / Math.max(1, maxTotal)));
+  return Math.max(1, Math.min(full, (full * count) / Math.max(1, total)));
 }
 
 /**
