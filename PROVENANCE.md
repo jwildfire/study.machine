@@ -1,7 +1,7 @@
 # Provenance
 
-Most of this repository is original. One part is ported from another open-source project, and one
-data file is copied from another.
+Most of this repository is original. One part is ported from another open-source project, one
+data file is copied from another, and the homepage's stylesheets and fonts are copied from two more.
 
 ## The classic city (`views/classic/`)
 
@@ -147,6 +147,29 @@ file at that commit and its sha256; `test/vendor.test.js` checks that the files 
 The study in `prebuilt.json` is simulated.
 
 The adapter (`adapter/datasim.js`) that reads it is original to this repository.
+
+## The homepage's look (`vendor/rainbow-hex/`, `vendor/fonts/`)
+
+The homepage (`index.html`, `index.css`) is styled with rainbow-hex, the look sim.data's site uses.
+
+- `vendor/rainbow-hex/rainbow-hex.css`, `rainbow-hex-tokens.css`, `hex-mark.svg` and `LICENSE` are
+  copied unchanged from rainbow-hex (https://github.com/jwildfire/rainbow-hex), version 1.1,
+  commit c68361e42652371bf28d3130cd576eb4439d3a05, under the MIT License.
+- `vendor/fonts/` holds three Latin font files (Instrument Sans, Instrument Serif regular, IBM Plex
+  Mono medium) and their license texts, copied unchanged from the Fontsource npm packages, version
+  5.3.0, by way of sim.data's site, which carries the same files. They are under the SIL Open Font
+  License 1.1.
+- Each folder's `SOURCE.md` gives the source, what was not copied (for rainbow-hex, the Google Fonts
+  link its README suggests; for the fonts, the faces this page does not use), what uses each file,
+  and each file's bytes and sha256; `test/vendor.test.js` checks
+  that the files still match.
+
+`index.css` adapts some rules from sim.data's site (`site/assets/site.css`, Apache-2.0, by the same
+author), as of sim.data commit 0ed735331741df8a1441743927c504aa9096b661: the header's faded
+honeycomb band (whose mask itself comes from rainbow-hex's `.hexband.fade`), the three
+`@font-face` declarations (paths changed from `../vendor/` to `vendor/`), the dark-scheme accent
+and band values, and the repository link's hover. The rest of `index.css` is original to this
+repository.
 
 ## Table names
 
