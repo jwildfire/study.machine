@@ -60,14 +60,14 @@ test('pages publishes only the site, not the tests, notes or workflow files', ()
   assert.ok(step, 'a plain shell step assembles the site');
   assert.deepEqual(step[1].trim().split(/\n\s*/), [
     'mkdir -p _site/test/fixtures',
-    'cp -R index.html index.css core views demo adapter vendor LICENSE NOTICE PROVENANCE.md _site/',
+    'cp -R index.html index.css core views portfolio demo adapter vendor LICENSE NOTICE PROVENANCE.md _site/',
     'cp test/fixtures/tiny-study.js _site/test/fixtures/',
   ]);
   // what the published pages load must be in the site
-  const site = ['index.html', 'index.css', 'core/', 'views/', 'demo/', 'adapter/', 'vendor/', 'test/fixtures/tiny-study.js'];
+  const site = ['index.html', 'index.css', 'core/', 'views/', 'portfolio/', 'demo/', 'adapter/', 'vendor/', 'test/fixtures/tiny-study.js'];
   const published = (target) => site.some((p) => target === p || target.startsWith(p) || target + 'index.html' === p);
   const exists = (target) => existsSync(fileURLToPath(new URL('../' + target, import.meta.url)));
-  for (const page of ['index.html', 'demo/index.html']) {
+  for (const page of ['index.html', 'demo/index.html', 'demo/portfolio/index.html']) {
     const html = readFileSync(fileURLToPath(new URL('../' + page, import.meta.url)), 'utf8');
     for (const m of html.matchAll(/(?:href|src)="([^"#]+)"/g)) {
       if (m[1] === 'https://github.com/jwildfire/study.machine') continue; // the header's repository link
@@ -89,4 +89,25 @@ test('pages publishes only the site, not the tests, notes or workflow files', ()
     assert.ok(published(target), `${demo} loads ${t}, which is not published`);
     assert.ok(exists(target), `${demo} loads ${t}, which is not in the repository`);
   }
+});
+
+test('the portfolio demo loads only what the site publishes', () => {
+  const site = ['core/', 'views/', 'portfolio/', 'demo/'];
+  const published = (target) => site.some((p) => target.startsWith(p));
+  const exists = (target) => existsSync(fileURLToPath(new URL('../' + target, import.meta.url)));
+  const seen = new Set();
+  const visit = (file) => {
+    if (seen.has(file)) return;
+    seen.add(file);
+    const src = readFileSync(fileURLToPath(new URL('../' + file, import.meta.url)), 'utf8');
+    for (const m of src.matchAll(/\bfrom\s+'([^']+)'/g)) {
+      const target = new URL(m[1], 'https://site.example/' + file).pathname.slice(1);
+      assert.ok(published(target), `${file} loads ${m[1]}, which is not published`);
+      assert.ok(exists(target), `${file} loads ${m[1]}, which is not in the repository`);
+      visit(target);
+    }
+  };
+  visit('demo/portfolio/portfolio-demo.js');
+  assert.ok(seen.has('portfolio/index.js'));
+  assert.ok(seen.has('demo/portfolio/records.js'));
 });

@@ -6,13 +6,15 @@ A study (sites, participants, events and the raw tables those events wrote) goes
 A view draws it on a fixed 960 x 600 stage as of any day you pick, forwards or backwards.
 The host page owns the clock, the play controls and a side panel; a view owns only its stage.
 
-All study data in this repository is simulated (datasim's prebuilt study, in `vendor/`) or made
-up by hand (the test fixtures). None of it comes from a real study, site or person.
+All study data in this repository is simulated or made up. The simulated study is datasim's
+prebuilt study, in `vendor/`. The test fixtures are typed in by hand, and the portfolio page's
+studies are generated from fixed seeds. None of it comes from a real study, site or person.
 
 datasim was renamed sim.data on 19 Dec 2026 (https://github.com/jwildfire/sim.data). The vendored study and the adapter keep the datasim 0.1.0 names because the study was released under that name.
 
 For several studies on one calendar, see the optional [portfolio entry point](portfolio/README.md).
-It draws a zoomable atlas with heat layers and a city built on Classic.
+It draws a zoomable atlas with heat layers and a city built on Classic. The site's portfolio page
+(`demo/portfolio/`) shows it on five made-up studies and two made-up plans.
 
 ## What is here
 
@@ -39,7 +41,9 @@ It draws a zoomable atlas with heat layers and a city built on Classic.
 | `vendor/datasim/0.1.0/` | datasim 0.1.0's prebuilt study and license, copied unchanged (see `SOURCE.md` there). |
 | `vendor/rainbow-hex/`, `vendor/fonts/` | The landing page's look: rainbow-hex 1.1 and three font files, copied unchanged (see `SOURCE.md` in each). |
 | `demo/` | A host page: data picker, view picker, clock, stage and follow panel. |
-| `index.html` | The landing page, linking to the demo. |
+| `demo/portfolio/` | The portfolio page: made-up studies generated in the page (`records.js`), the portfolio atlas, a clock, a layer picker and a city for one study. |
+| `portfolio/` | The optional portfolio entry point: the atlas, heat layers and the Classic-based city (see its `README.md`). |
+| `index.html` | The landing page: the six views' previews and the portfolio atlas's, linking to the demo and the portfolio page. |
 | `test/` | Tests, and two tiny hand-written studies used by them (`test/fixtures/tiny-study.js`, and `test/fixtures/tiny-built-study.js` in study.builder's shape). |
 | `.github/workflows/` | CI (`check.yaml`, job `views-check`: the tests on Node 22) and the Pages deploy (`pages.yaml`). |
 | `hosts.md` | Every outside host the repository or its CI touches, and why. |
@@ -501,9 +505,16 @@ participant, and clicking a person under the city or in the factory, a dot on th
 flow chart or a light on the Christmas tree follows them; picking a participant or an event in the panel outlines their site in
 the classic city and marks them in the other views.
 
-The front page shows a preview of each view; each preview opens the demo on that view. You can
-also open `demo/?view=<id>` (for example `demo/?view=factory`) to start the demo on a view. An
-unknown id opens the first view.
+The front page shows a preview of each view; each of the first six previews opens the demo on
+that view. You can also open `demo/?view=<id>` (for example `demo/?view=factory`) to start the
+demo on a view. An unknown id opens the first view.
+
+The seventh preview opens the portfolio atlas at `demo/portfolio/`. That page shows five made-up
+studies and two made-up plans on one calendar, generated in the page from fixed seeds. It has a
+clock (play, pause, 7, 30 or 90 turns a second, 30-turn steps and a turn slider) and a layer picker
+(terrain, enrollment, monitoring, safety, deviations). Click a town, or focus it and press Enter,
+to enter its city; Back returns to the map. The single-study demo and the portfolio page link to
+each other.
 
 It needs no build: serve the repository root with any static file server and open `/demo/` in
 a browser. For example:

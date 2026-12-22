@@ -1,6 +1,6 @@
 {
   "name": "study.machine",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Views that replay a simulated clinical study day by day, behind one small contract.",
   "type": "module",
   "private": true,

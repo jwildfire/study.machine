@@ -19,6 +19,9 @@ class FakeNode {
   get firstChild() {
     return this.childNodes[0] || null;
   }
+  get lastChild() {
+    return this.childNodes[this.childNodes.length - 1] || null;
+  }
   appendChild(child) {
     if (child.parentNode) child.parentNode.removeChild(child);
     child.parentNode = this;

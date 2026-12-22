@@ -60,3 +60,40 @@ test('nothing on the front page points to another host, except the repository li
   for (const ref of refs.filter((r) => r !== 'https://github.com/jwildfire/study.machine')) assert.doesNotMatch(ref, /\/\/|http/i, ref);
   assert.match(html, /simulated or made up/);
 });
+
+test('the seventh card opens the portfolio atlas, with its own preview gif and still', () => {
+  const html = readFileSync(`${ROOT}index.html`, 'utf8');
+  const cards = [...html.matchAll(/<li><a class="card" href="([^"]*)">([\s\S]*?)<\/a><\/li>/g)];
+  assert.equal(cards.length, ids.length + 1, 'six view cards and the portfolio card');
+  const [, href, inner] = cards[cards.length - 1];
+  assert.equal(href, 'demo/portfolio/', 'the portfolio card comes last');
+  assert.ok(existsSync(`${ROOT}demo/portfolio/index.html`), 'the portfolio page exists');
+  assert.match(inner, /<span>Portfolio atlas<\/span>/);
+  const img = inner.match(/<img\b[^>]*>/);
+  assert.ok(img, 'the card has an image');
+  const attr = (tag, name) => (tag.match(new RegExp(`\\s${name}="([^"]*)"`)) || [])[1];
+  assert.equal(attr(img[0], 'src'), 'demo/previews/portfolio.gif');
+  assert.equal(attr(img[0], 'width'), '480');
+  assert.equal(attr(img[0], 'height'), '300');
+  assert.equal(attr(img[0], 'loading'), 'lazy');
+  assert.ok((attr(img[0], 'alt') || '').length > 40, 'real alt text');
+  const still = inner.match(/<picture>\s*<source\b[^>]*>/);
+  assert.ok(still, 'the image sits in a picture with a source');
+  assert.equal(attr(still[0], 'media'), '(prefers-reduced-motion: reduce)');
+  assert.equal(attr(still[0], 'srcset'), 'demo/previews/portfolio.png');
+  assert.ok(inner.indexOf(still[0]) < inner.indexOf(img[0]), 'source comes before the img');
+  const gif = readFileSync(`${ROOT}demo/previews/portfolio.gif`);
+  assert.match(gif.subarray(0, 6).toString('latin1'), /^GIF8[79]a$/);
+  assert.deepEqual([gif.readUInt16LE(6), gif.readUInt16LE(8)], [480, 300], 'the gif is 480 x 300');
+  const png = readFileSync(`${ROOT}demo/previews/portfolio.png`);
+  assert.deepEqual([...png.subarray(0, 8)], [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], 'the still is a PNG');
+  assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [480, 300], 'the still is 480 x 300');
+});
+
+test('the demo and the portfolio page link to each other', () => {
+  const demo = readFileSync(`${ROOT}demo/index.html`, 'utf8');
+  assert.match(demo, /<a\b[^>]*\bhref="portfolio\/"/, 'the demo links to the portfolio page');
+  const page = readFileSync(`${ROOT}demo/portfolio/index.html`, 'utf8');
+  assert.match(page, /<a\b[^>]*\bhref="\.\.\/\.\.\/"[^>]*>Home<\/a>/, 'the portfolio page links home');
+  assert.match(page, /<a\b[^>]*\bhref="\.\.\/"[^>]*>Single-study demo<\/a>/, 'the portfolio page links to the demo');
+});

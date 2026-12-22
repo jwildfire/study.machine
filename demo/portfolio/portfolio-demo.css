@@ -1,0 +1,84 @@
+/* The portfolio demo page, on top of ../demo.css and ../../portfolio/portfolio.css. */
+
+.pd-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.pd-brand:hover {
+  text-decoration: underline;
+}
+
+.pd-links {
+  display: inline-flex;
+  gap: 12px;
+  font-size: 13px;
+}
+
+.pd-links a:focus-visible,
+.pd-brand:focus-visible {
+  outline: 2px solid #ffe36b;
+  outline-offset: 2px;
+}
+
+.pd-note,
+.pd-where {
+  margin: 0;
+  padding: 6px 12px 0;
+  color: #8f99a5;
+  font-size: 12px;
+}
+
+.pd-stage {
+  position: relative;
+  flex: 1;
+  min-height: 460px;
+  margin: 8px 12px 12px;
+  border: 1px solid #3a3f48;
+  overflow: hidden;
+}
+
+.pd-world,
+.pd-detail {
+  position: absolute;
+  inset: 0;
+}
+
+.pd-world[hidden],
+.pd-detail[hidden] {
+  display: none;
+}
+
+.pd .pf-map button:focus-visible,
+.pd .pf-map select:focus-visible,
+.pd .pf-screen button:focus-visible,
+.pd .pf-screen select:focus-visible {
+  outline: 2px solid #ffe36b;
+  outline-offset: 1px;
+}
+
+@media (max-width: 900px) {
+  .pd-stage {
+    flex: none;
+    height: 78vh;
+    min-height: 420px;
+  }
+}
+
+@media (max-width: 40rem) {
+  .pd-links {
+    order: 1;
+  }
+
+  .demo-head .repo-link {
+    order: 1;
+  }
+
+  .pd-stage {
+    margin: 6px 0 0;
+    border-width: 1px 0 0;
+  }
+}
