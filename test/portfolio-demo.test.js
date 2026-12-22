@@ -109,7 +109,11 @@ test('buildSeries counts the study it is given', () => {
   const study = makeStudy(STUDY_SPECS[0]);
   const s = buildSeries(study);
   const d = 200;
-  assert.equal(s.days[d].enrolled, study.participants.filter((p) => p.randDay != null && p.randDay <= d).length);
+  assert.equal(s.days[d].enrolled, study.participants.filter((p) => p.enrollDay != null && p.enrollDay <= d).length);
+  assert.ok(
+    study.participants.some((p) => p.randDay !== p.enrollDay),
+    'some participants are randomized after enrolling, so counting by randDay would differ',
+  );
   assert.equal(s.days[d].sites, study.sites.filter((x) => x.openDay <= d).length);
   assert.equal(s.days[d].ae, study.events.filter((e) => e.type === 'adverse_event' && e.day <= d).length);
   assert.equal(s.days[d].pd, study.events.filter((e) => e.type === 'protocol_deviation' && e.day <= d).length);
@@ -144,4 +148,64 @@ test('the map and a city mount on the records, step through the calendar and cle
   assert.equal(world.childNodes.length, 0);
   assert.equal(detail.childNodes.length, 0);
   assert.deepEqual(doc.forbidden, []);
+});
+
+test('enrolled is counted by enrollment day, as the city counts its sites', async () => {
+  const { createReplay } = await import('../core/replay.js');
+  for (const r of playable) {
+    const replay = createReplay(r.study);
+    for (const d of [0, 60, 150, r.series.lastEnroll - 1, r.series.lastEnroll, r.series.analysis]) {
+      const bySite = [...replay.at(d).enrolledBySite.values()].reduce((n, k) => n + k, 0);
+      assert.equal(r.series.days[d].enrolled, bySite, `${r.id} day ${d}`);
+    }
+  }
+});
+
+/**
+ * A small hand-made study for the review cut-offs. Each entry of `counts` is
+ * one site: [participants enrolled on day 1, events by day 5]. Events alternate
+ * between adverse events and protocol deviations. One review on day 10.
+ */
+function reviewStudy(counts) {
+  const sites = counts.map((_, i) => ({ id: 'R' + (i + 1), name: 'Made-up site ' + (i + 1), country: '', openDay: 0, closeDay: null }));
+  const participants = [];
+  const events = [{ id: 'E0', parent: null, type: 'study', workflow: 'study', day: 0, participant: null, site: null }];
+  let k = 0;
+  counts.forEach(([people, count], i) => {
+    const site = sites[i].id;
+    const ids = [];
+    for (let j = 0; j < people; j++) {
+      const id = `${site}-P${j + 1}`;
+      ids.push(id);
+      participants.push({ id, site, screenDay: 0, enrollDay: 1, randDay: 1, arm: 'A', endDay: 20, outcome: 'completed' });
+    }
+    for (let j = 0; j < count; j++) {
+      const type = j % 2 ? 'protocol_deviation' : 'adverse_event';
+      events.push({ id: 'X' + k++, parent: 'E0', type, workflow: type, day: 5, participant: ids[j % people], site });
+    }
+  });
+  return {
+    meta: { title: 'Review cut-offs (made up)', seed: 1, startDate: '2027-01-04', endDay: 30, source: 'made up for a test' },
+    sites, participants, events, tables: {}, snapshots: [10],
+  };
+}
+
+test('a review flags sites at 1.25 times the study rate amber and at 1.6 times red', () => {
+  // the study's rate is 1 event per participant: 20 + 25 + 32 + 3 + 2 events over 20 + 20 + 20 + 20 + 2 participants
+  const exact = reviewStudy([[20, 20], [20, 25], [20, 32], [20, 3], [2, 2]]);
+  assert.deepEqual(validateStudy(exact), []);
+  const s = buildSeries(exact, 20);
+  assert.equal(s.days[9].flags, null, 'no flags before the review');
+  const f = s.days[10].flags;
+  assert.equal(f.reviewed, 4, 'the site with two participants is not reviewed');
+  assert.equal(f.amber, 1);
+  assert.equal(f.red, 1);
+  assert.deepEqual([...f.bySite], [['R2', 1], ['R3', 2]], 'R1 at the rate: none; R2 at 1.25: amber; R3 at 1.6: red');
+  assert.equal(s.days[30].flags, f, 'the latest review holds through analysis');
+
+  // just under each cut-off: 1.595 is amber, not red; 1.245 is not flagged
+  const under = reviewStudy([[200, 200], [200, 319], [200, 249], [200, 32]]);
+  const g = buildSeries(under, 20).days[10].flags;
+  assert.deepEqual([g.reviewed, g.red, g.amber], [4, 0, 1]);
+  assert.deepEqual([...g.bySite], [['R2', 1]]);
 });

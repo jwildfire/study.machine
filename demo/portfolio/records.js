@@ -12,7 +12,7 @@
  * it and the tests can check it.
  */
 
-import { status } from '../../portfolio/portfolio-data.js';
+import { status, seed } from '../../portfolio/portfolio-data.js';
 
 const DAY_MS = 86400000;
 
@@ -50,13 +50,6 @@ const TO_LOCK = 35;
 const TO_ANALYSIS = 49;
 /** Fewest participants a site needs before a review flags it. */
 const REVIEW_MIN = 3;
-
-/** A 32-bit FNV-1a hash of a string, used as a seed. */
-function hash(text) {
-  let n = 2166136261;
-  for (const c of text) n = Math.imul(n ^ c.charCodeAt(0), 16777619);
-  return n >>> 0;
-}
 
 /** A small seeded generator (mulberry32): the same seed gives the same numbers. */
 function generator(seed) {
@@ -100,7 +93,7 @@ function portfolioDate(day) {
  * @returns {object} A study object that `validateStudy` accepts.
  */
 export function makeStudy(spec) {
-  const rand = generator(hash(spec.id));
+  const rand = generator(seed(spec.id));
   const between = (lo, hi) => lo + Math.floor(rand() * (hi - lo + 1));
   const startDate = portfolioDate(spec.offset);
   const startMs = Date.parse(startDate + 'T00:00:00Z');
@@ -257,7 +250,8 @@ export function makeStudy(spec) {
  * Count the portfolio series of a study: one row per day from 0 through
  * analysis, as portfolio/README.md's "Records" section describes.
  *
- * - `enrolled`: participants randomized so far (cumulative).
+ * - `enrolled`: participants enrolled so far (cumulative), counted by enrollment day as the
+ *   replay's `enrolledBySite` counts them, so the city's total matches its site labels.
  * - `sites`: sites open that day.
  * - `ae`, `pd`: adverse events and protocol deviations so far (cumulative).
  * - `withdrawals`: participants who withdrew so far (cumulative).
@@ -279,14 +273,14 @@ export function buildSeries(study, lock = study.meta.endDay - TO_ANALYSIS) {
     for (const d of list) if (d != null && d <= analysis) perDay[d]++;
     return perDay;
   };
-  const rand = count(study.participants.map((p) => p.randDay));
+  const enrolls = count(study.participants.map((p) => p.enrollDay));
   const opens = count(study.sites.map((s) => s.openDay));
   const closes = count(study.sites.map((s) => s.closeDay));
   const aes = count(study.events.filter((e) => e.type === 'adverse_event').map((e) => e.day));
   const pds = count(study.events.filter((e) => e.type === 'protocol_deviation').map((e) => e.day));
   const drops = count(study.participants.filter((p) => p.outcome === 'withdrew').map((p) => p.endDay));
-  const randDays = study.participants.map((p) => p.randDay).filter((d) => d != null);
-  const lastEnroll = randDays.length ? Math.max(...randDays) : null;
+  const enrollDays = study.participants.map((p) => p.enrollDay).filter((d) => d != null);
+  const lastEnroll = enrollDays.length ? Math.max(...enrollDays) : null;
   const siteList = study.sites
     .slice()
     .sort((a, b) => a.openDay - b.openDay || (a.id < b.id ? -1 : 1))
@@ -299,7 +293,7 @@ export function buildSeries(study, lock = study.meta.endDay - TO_ANALYSIS) {
     const people = new Map();
     const events = new Map();
     for (const p of study.participants) {
-      if (p.randDay != null && p.randDay <= day) people.set(p.site, (people.get(p.site) || 0) + 1);
+      if (p.enrollDay != null && p.enrollDay <= day) people.set(p.site, (people.get(p.site) || 0) + 1);
     }
     let all = 0;
     for (const e of study.events) {
@@ -344,7 +338,7 @@ export function buildSeries(study, lock = study.meta.endDay - TO_ANALYSIS) {
   let withdrawals = 0;
   let flags = null;
   for (let d = 0; d <= analysis; d++) {
-    enrolled += rand[d];
+    enrolled += enrolls[d];
     open += opens[d] - closes[d];
     ae += aes[d];
     pd += pds[d];
