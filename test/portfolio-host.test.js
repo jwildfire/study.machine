@@ -99,16 +99,16 @@ test('seek clamps to the calendar and the step buttons move 30 turns', async () 
   assert.equal(page.turn(), end);
   assert.match(page.readout.textContent, new RegExp(`^Turn ${end} of ${end} · `));
   page.seek(100);
-  page.button('Forward 30 days').dispatch('click');
+  page.button('Forward 30 turns').dispatch('click');
   assert.equal(page.turn(), 130);
-  page.button('Back 30 days').dispatch('click');
-  page.button('Back 30 days').dispatch('click');
+  page.button('Back 30 turns').dispatch('click');
+  page.button('Back 30 turns').dispatch('click');
   assert.equal(page.turn(), 70);
   page.seek(10);
-  page.button('Back 30 days').dispatch('click');
+  page.button('Back 30 turns').dispatch('click');
   assert.equal(page.turn(), 0, 'a step back does not go below 0');
   page.seek(end - 5);
-  page.button('Forward 30 days').dispatch('click');
+  page.button('Forward 30 turns').dispatch('click');
   assert.equal(page.turn(), end, 'a step forward does not pass the end');
   // the map follows the page's clock
   assert.equal(page.world.byClass('pf-bar')[0].byTag('b')[0].textContent, String(end));
@@ -118,11 +118,11 @@ test('play advances with real time, pauses at the end, and Play at the end resta
   const page = await startPage();
   const end = Number(page.slider.getAttribute('max'));
   const play = page.button('Play');
-  page.button('90 days/s').dispatch('click');
+  page.button('90 turns/s').dispatch('click');
   assert.equal(play.textContent, 'Pause');
-  assert.equal(page.button('90 days/s').getAttribute('aria-pressed'), 'true');
+  assert.equal(page.button('90 turns/s').getAttribute('aria-pressed'), 'true');
   page.frame(500);
-  assert.equal(page.turn(), 45, 'half a second at 90 days/s');
+  assert.equal(page.turn(), 45, 'half a second at 90 turns/s');
   page.seek(end - 10);
   page.frame(500);
   assert.equal(page.turn(), end);
@@ -162,12 +162,16 @@ test('enter a city, then Back: no city left, the world shows, focus returns to t
   assert.equal(page.doc.activeElement, back, 'focus moves to Back');
   assert.deepEqual(page.focused.at(-1).options, { preventScroll: true });
   // the city follows the page's clock
-  page.button('Forward 30 days').dispatch('click');
+  page.button('Forward 30 turns').dispatch('click');
   assert.match(head.textContent, /Turn 430 · Day 355/);
   // a department's selection names it as the city shows it
   const hub = page.detail.byClass('pf-department').find((b) => b.textContent === 'Data hub');
   hub.dispatch('click');
   assert.equal(page.host.byClass('pd-where')[0].textContent, 'Department Data hub selected.');
+  const hq = page.detail.byClass('pf-department').find((b) => b.textContent === 'HQ');
+  assert.ok(hq, 'the town labels the sponsor building HQ');
+  hq.dispatch('click');
+  assert.equal(page.host.byClass('pd-where')[0].textContent, 'Department HQ selected.', 'the line uses the label the city shows');
   back.dispatch('click');
   assert.equal(page.detail.byClass('pf-screen').length, 0);
   assert.equal(page.detail.hidden, true);

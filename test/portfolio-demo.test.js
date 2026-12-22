@@ -108,12 +108,16 @@ test('each series runs from day 0 through analysis, counts never fall, and flags
 test('buildSeries counts the study it is given', () => {
   const study = makeStudy(STUDY_SPECS[0]);
   const s = buildSeries(study);
+  // a day on which someone has enrolled but is not yet randomized, so the two counts differ
+  const waiting = study.participants.find((p) => p.enrollDay != null && p.randDay > p.enrollDay);
+  assert.ok(waiting, 'someone is randomized after enrolling');
+  const gap = waiting.enrollDay;
+  const byEnroll = study.participants.filter((p) => p.enrollDay != null && p.enrollDay <= gap).length;
+  const byRand = study.participants.filter((p) => p.randDay != null && p.randDay <= gap).length;
+  assert.notEqual(byEnroll, byRand);
+  assert.equal(s.days[gap].enrolled, byEnroll, `day ${gap}: enrolled counts enrollments, not randomizations`);
   const d = 200;
   assert.equal(s.days[d].enrolled, study.participants.filter((p) => p.enrollDay != null && p.enrollDay <= d).length);
-  assert.ok(
-    study.participants.some((p) => p.randDay !== p.enrollDay),
-    'some participants are randomized after enrolling, so counting by randDay would differ',
-  );
   assert.equal(s.days[d].sites, study.sites.filter((x) => x.openDay <= d).length);
   assert.equal(s.days[d].ae, study.events.filter((e) => e.type === 'adverse_event' && e.day <= d).length);
   assert.equal(s.days[d].pd, study.events.filter((e) => e.type === 'protocol_deviation' && e.day <= d).length);

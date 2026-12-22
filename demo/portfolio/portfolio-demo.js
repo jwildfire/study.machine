@@ -2,7 +2,7 @@
  * The portfolio demo host page: several made-up studies on one calendar,
  * drawn by the optional portfolio entry point (portfolio/README.md).
  *
- * The page owns the clock (play, pause, speed, step and a day slider), the
+ * The page owns the clock (play, pause, speed, step and a turn slider), the
  * layer picker, and the two containers: the world map, and a city for one
  * study when it is entered. The records come from ./records.js, which
  * generates every study from a fixed seed. Nothing here is fetched.
@@ -15,9 +15,9 @@ import { stepClock } from '../clock.js';
 import { portfolioRecords } from './records.js';
 
 const SPEEDS = [
-  { days: 7, label: '7 days/s' },
-  { days: 30, label: '30 days/s' },
-  { days: 90, label: '90 days/s' },
+  { days: 7, label: '7 turns/s' },
+  { days: 30, label: '30 turns/s' },
+  { days: 90, label: '90 turns/s' },
 ];
 
 const LAYERS = [
@@ -31,7 +31,7 @@ const LAYERS = [
 /** What the line above the stage says while the map shows. */
 const MAP_HINT = 'On the map. Click or press Enter on a town to enter its city.';
 
-/** Days one step button moves the clock. */
+/** Turns one step button moves the clock. */
 const STEP = 30;
 
 /**
@@ -63,8 +63,8 @@ function start(host) {
   const speedBtns = SPEEDS.map((s) =>
     h('button', { type: 'button', class: 'demo-speed', 'aria-pressed': 'false', on: { click: () => setSpeed(s.days) } }, s.label),
   );
-  const backBtn = h('button', { type: 'button', 'aria-label': `Back ${STEP} days`, title: `Back ${STEP} days`, on: { click: () => seek(clock.turn - STEP) } }, `− ${STEP}`);
-  const fwdBtn = h('button', { type: 'button', 'aria-label': `Forward ${STEP} days`, title: `Forward ${STEP} days`, on: { click: () => seek(clock.turn + STEP) } }, `+ ${STEP}`);
+  const backBtn = h('button', { type: 'button', 'aria-label': `Back ${STEP} turns`, title: `Back ${STEP} turns`, on: { click: () => seek(clock.turn - STEP) } }, `− ${STEP}`);
+  const fwdBtn = h('button', { type: 'button', 'aria-label': `Forward ${STEP} turns`, title: `Forward ${STEP} turns`, on: { click: () => seek(clock.turn + STEP) } }, `+ ${STEP}`);
   const slider = h('input', {
     type: 'range',
     class: 'demo-slider',
@@ -138,10 +138,11 @@ function start(host) {
     return null;
   }
 
-  /** The visible name of a department in a study's city. */
+  /** A department's name as the city labels it: the sponsor's building reads "HQ". */
   function departmentName(study, id) {
     const found = campusFor(study.departments).find((d) => d.id === id);
-    return found ? found.name : id;
+    if (!found) return id;
+    return found.key === 'sponsor' ? 'HQ' : found.name;
   }
 
   function navigate(id) {

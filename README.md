@@ -511,7 +511,7 @@ demo on a view. An unknown id opens the first view.
 
 The seventh preview opens the portfolio atlas at `demo/portfolio/`. That page shows five made-up
 studies and two made-up plans on one calendar, generated in the page from fixed seeds. It has a
-clock (play, pause, 7, 30 or 90 days a second, 30-turn steps and a turn slider) and a layer picker
+clock (play, pause, 7, 30 or 90 turns a second, 30-turn steps and a turn slider) and a layer picker
 (terrain, enrollment, monitoring, safety, deviations). Click a town, or focus it and press Enter,
 to enter its city; Back returns to the map. The single-study demo and the portfolio page link to
 each other.
