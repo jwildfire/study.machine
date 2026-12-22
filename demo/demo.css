@@ -231,3 +231,12 @@ a {
     border-top: 1px solid #3a3f48;
   }
 }
+
+.demo-link {
+  font-size: 13px;
+}
+
+.demo-link:focus-visible {
+  outline: 2px solid #ffe36b;
+  outline-offset: 2px;
+}
