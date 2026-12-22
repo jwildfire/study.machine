@@ -31,6 +31,9 @@ const adapterJs = under('adapter');
 const DEMO_FETCH = ".fetch(DATASIM_URL, { credentials: 'omit' })";
 const DEMO_FETCH_URL = "const DATASIM_URL = new URL('../vendor/datasim/0.1.0/prebuilt.json', import.meta.url);";
 
+/** The portfolio demo's host page script, which may find its own element like the demo's. */
+const PORTFOLIO_HOST = join('demo', 'portfolio', 'portfolio-demo.js');
+
 /** Count the times `part` occurs in `text`. */
 const occurrences = (text, part) => text.split(part).length - 1;
 
@@ -150,8 +153,11 @@ test('the demo keeps the same rules, except that its host page may find its own 
   for (const file of demoJs) {
     let src = readFileSync(file, 'utf8');
     const rel = relative(ROOT, file);
-    const isHost = rel === join('demo', 'demo.js');
-    if (isHost) {
+    const isHost = rel === join('demo', 'demo.js') || rel === PORTFOLIO_HOST;
+    if (rel === PORTFOLIO_HOST) {
+      // the portfolio page generates its studies: it fetches nothing at all
+      assert.doesNotMatch(stripComments(src), /\bfetch\b/, `${rel} fetches nothing`);
+    } else if (isHost) {
       const code = stripComments(src);
       assert.equal((code.match(/\bfetch\b/g) || []).length, 1, `${rel} has one fetch`);
       assert.equal(occurrences(code, DEMO_FETCH), 1, `${rel} fetches only the vendored study, without credentials`);
@@ -177,7 +183,8 @@ test('views and the demo import only fixed relative paths inside the repository'
   const allowed = [
     [portfolioJs, /^(?:\.\/[a-z-]+|\.\.\/core\/[a-z-]+|\.\.\/views\/classic\/city)\.js$/],
     [viewJs, /^(?:\.\/[a-z-]+(?:\/[a-z-]+)?\.js|\.\.\/\.\.\/core\/[a-z-]+\.js)$/],
-    [demoJs, /^(?:\.\.\/(?:core|views|adapter|test\/fixtures)\/[a-z-]+|\.\/[a-z-]+)\.js$/],
+    [demoJs.filter((f) => !relative(ROOT, f).startsWith(join('demo', 'portfolio') + '/')), /^(?:\.\.\/(?:core|views|adapter|test\/fixtures)\/[a-z-]+|\.\/[a-z-]+)\.js$/],
+    [demoJs.filter((f) => relative(ROOT, f).startsWith(join('demo', 'portfolio') + '/')), /^(?:\.\.\/\.\.\/(?:core|portfolio)\/[a-z-]+|\.\.\/clock|\.\/[a-z-]+)\.js$/],
     [adapterJs, /^\.\.\/core\/[a-z-]+\.js$/],
   ];
   for (const [list, pattern] of allowed) {
@@ -229,6 +236,19 @@ test('no local home-directory paths in the repository', () => {
     const src = readFileSync(file, 'utf8');
     assert.doesNotMatch(src, homePath, `${relative(ROOT, file)} names a local path`);
   }
+});
+
+test('the portfolio demo page is scanned and points to no other host, except the repository link', () => {
+  const rel = join('demo', 'portfolio', 'index.html');
+  assert.ok(files.some((f) => relative(ROOT, f) === rel), `${rel} exists`);
+  assert.ok(demoJs.some((f) => relative(ROOT, f) === PORTFOLIO_HOST), `${PORTFOLIO_HOST} is scanned`);
+  assert.ok(demoJs.some((f) => relative(ROOT, f) === join('demo', 'portfolio', 'records.js')), 'the record builder is scanned');
+  const html = readFileSync(join(ROOT, rel), 'utf8');
+  const refs = [...html.matchAll(/\b(?:src|href)="([^"]*)"/g)].map((m) => m[1]);
+  assert.ok(refs.includes('portfolio-demo.js'), 'the page loads its host script');
+  assert.equal(refs.filter((r) => r === 'https://github.com/jwildfire/study.machine').length, 1);
+  for (const ref of refs.filter((r) => r !== 'https://github.com/jwildfire/study.machine')) assert.doesNotMatch(ref, /\/\/|http/i, ref);
+  assert.match(html, /made-up studies/);
 });
 
 test('every HTML page carries the content security policy and no inline code or style', () => {
