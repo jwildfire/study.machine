@@ -1,3 +1,23 @@
+# study.machine 0.3.2
+
+- Portfolio map: each town button now names its study first, at every map size and with any layer
+  on. Before, a screen reader heard something else first. On the smallest map the study's name is
+  hidden from view, so the button was read as its count ("♟ 12") or its plan line. With a layer
+  on, at any size, the rate badge came first ("Enrolled / plan 40%"). The button now carries its
+  own label: the study's name, then its phase, therapeutic area, status, a red or amber flag,
+  the counts and the layer's rate. That is what the label and the hover card show.
+- No change to how the map looks, to the six views, `core/` or `adapter/`.
+
+Checked: `node --test test/*.test.js` passes. A new test mounts a map with one study and one plan
+and checks, with no layer and with two layers, on three days, that each button's label starts with
+the study's name, and checks one full label word for word. The portfolio page was opened in
+headless Chromium at 1280 x 800 and 390 x 844. Chromium's own accessible name for each of the seven
+towns was read at all four map sizes, with no layer and with the enrollment layer. Before the
+change 42 of 112 started with the study's name; after it, 112 of 112.
+
+Not checked: a real screen reader, browsers other than Chromium, and the published GitHub Pages
+site.
+
 # study.machine 0.3.1
 
 - A portfolio page, `demo/portfolio/`, shows the portfolio entry point from 0.3.0. It has five
