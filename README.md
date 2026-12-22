@@ -44,6 +44,8 @@ It draws a zoomable atlas with heat layers and a city built on Classic. The site
 | `demo/portfolio/` | The portfolio page: made-up studies generated in the page (`records.js`), the portfolio atlas, a clock, a layer picker and a city for one study. |
 | `portfolio/` | The optional portfolio entry point: the atlas, heat layers and the Classic-based city (see its `README.md`). |
 | `index.html` | The landing page: the six views' previews and the portfolio atlas's, linking to the demo and the portfolio page. |
+| `share.png` | The site's link-share picture (1200 x 630), named in each page's `og:image` tag. |
+| `tools/share-image.js` | Remakes `share.png` from the portfolio page in headless Chromium; its first lines say how. |
 | `test/` | Tests, and two tiny hand-written studies used by them (`test/fixtures/tiny-study.js`, and `test/fixtures/tiny-built-study.js` in study.builder's shape). |
 | `.github/workflows/` | CI (`check.yaml`, job `views-check`: the tests on Node 22) and the Pages deploy (`pages.yaml`). |
 | `hosts.md` | Every outside host the repository or its CI touches, and why. |
