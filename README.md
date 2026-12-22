@@ -7,12 +7,13 @@ A view draws it on a fixed 960 x 600 stage as of any day you pick, forwards or b
 The host page owns the clock, the play controls and a side panel; a view owns only its stage.
 
 All study data in this repository is simulated (datasim's prebuilt study, in `vendor/`) or made
-up by hand (the test fixtures). None of it comes from a real study, site or person.
+up (the test fixtures, typed in by hand, and the portfolio page's studies, generated from fixed seeds). None of it comes from a real study, site or person.
 
 datasim was renamed sim.data on 19 Dec 2026 (https://github.com/jwildfire/sim.data). The vendored study and the adapter keep the datasim 0.1.0 names because the study was released under that name.
 
 For several studies on one calendar, see the optional [portfolio entry point](portfolio/README.md).
-It draws a zoomable atlas with heat layers and a city built on Classic.
+It draws a zoomable atlas with heat layers and a city built on Classic. The site's portfolio page
+(`demo/portfolio/`) shows it on five made-up studies and two made-up plans.
 
 ## What is here
 
@@ -39,7 +40,9 @@ It draws a zoomable atlas with heat layers and a city built on Classic.
 | `vendor/datasim/0.1.0/` | datasim 0.1.0's prebuilt study and license, copied unchanged (see `SOURCE.md` there). |
 | `vendor/rainbow-hex/`, `vendor/fonts/` | The landing page's look: rainbow-hex 1.1 and three font files, copied unchanged (see `SOURCE.md` in each). |
 | `demo/` | A host page: data picker, view picker, clock, stage and follow panel. |
-| `index.html` | The landing page, linking to the demo. |
+| `demo/portfolio/` | The portfolio page: made-up studies generated in the page (`records.js`), the portfolio atlas, a clock, a layer picker and a city for one study. |
+| `portfolio/` | The optional portfolio entry point: the atlas, heat layers and the Classic-based city (see its `README.md`). |
+| `index.html` | The landing page: the six views' previews and the portfolio atlas's, linking to the demo and the portfolio page. |
 | `test/` | Tests, and two tiny hand-written studies used by them (`test/fixtures/tiny-study.js`, and `test/fixtures/tiny-built-study.js` in study.builder's shape). |
 | `.github/workflows/` | CI (`check.yaml`, job `views-check`: the tests on Node 22) and the Pages deploy (`pages.yaml`). |
 | `hosts.md` | Every outside host the repository or its CI touches, and why. |

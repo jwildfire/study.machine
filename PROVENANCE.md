@@ -193,3 +193,9 @@ The drawings, styles, calendar and layout under `portfolio/` adapt the correspon
 top-level files from [Sim Study at 66591a7](https://github.com/jwildfire/sim.study/tree/66591a76af5e7c6267b07d1d4117b5a25bac89a4)
 under Apache-2.0. The collection takes prepared data from its host. The single-study
 town uses Classic's geometry and replay. The art is original procedural drawing.
+
+The portfolio page under `demo/portfolio/` is original to this repository. No code was copied for
+it. Its record builder takes the idea of counting a daily series from each study (cumulative
+enrollment, open sites, events, and the latest review's flags) from Sim Study's
+`portfolio-data.js` and `portfolio-host.js` at the same commit, and writes it anew for made-up
+studies generated in the page.

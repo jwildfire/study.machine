@@ -1,3 +1,29 @@
+# study.machine 0.3.1
+
+- A portfolio page, `demo/portfolio/`, shows the portfolio entry point from 0.3.0. It has five
+  made-up studies and two made-up plans on one calendar, with different start days, phases,
+  therapeutic areas and targets. The page owns the clock (play, pause, speed, 30-day steps and a
+  day slider) and a layer picker. Click or press Enter on a town to enter its city; Back returns
+  to the map.
+- The studies are generated in the page from fixed seeds, so the page always shows the same
+  portfolio. `demo/portfolio/records.js` builds each study and counts its daily series as the
+  portfolio README describes. The monitoring flags use made-up review cut-offs. Nothing is fetched.
+- The home page has a seventh card, "Portfolio atlas", with its own preview gif and still. The
+  single-study demo links to the portfolio page, and the portfolio page links back.
+- The Pages workflow now copies `portfolio/` into the site. Before, the published site did not
+  have it.
+- No change to the six views, `core/`, `adapter/` or `portfolio/`.
+
+Checked: `node --test test/*.test.js` passes, with new tests that the record builder is
+deterministic, that its studies are valid, that each series runs from day 0 through analysis with
+counts that never fall and no flags before the first review, that the map and a city mount on the
+records, and that the home page's seventh card has its link, gif, still, size and alt text. The
+site was assembled as the Pages workflow does and opened in headless Chromium at 1280 x 800 and
+390 x 844: seven cards, the portfolio page, play, every layer, entering a city and Back, with no
+console errors and no request to another host.
+
+Not checked: the published GitHub Pages site, and browsers other than Chromium.
+
 # study.machine 0.3.0
 
 - Add an optional portfolio entry point for a shared calendar, hex map, heat layers and study cities. Hosts supply daily measures and keep their own clocks.
