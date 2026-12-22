@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { calendar, mountMap, town, measure, layout } from '../portfolio/index.js';
+import { districts } from '../portfolio/portfolio-data.js';
 import { checkView, checkHandle } from '../core/contract.js';
 import { tinyStudy } from './fixtures/tiny-study.js';
 import { createFakeDocument } from './helpers/fake-dom.js';
@@ -44,6 +45,13 @@ test('two maps share a calendar but own their days, navigation and DOM', () => {
   assert.notEqual(a.root.textContent,b.root.textContent);
   a.setDay(0);
   assert.equal(el.textContent,initial);
+  a.setLayer('enrollment');
+  assert.equal(a.root.byClass('pf-rate')[0].textContent,'0%');
+  assert.equal(b.root.byClass('pf-rate')[0].textContent,'');
+  assert.equal(a.locate('missing'),false);
+  assert.equal(a.locate('a'),true);
+  assert.ok(a.root.byClass('pf-block')[0].hasAttribute('data-found'));
+  assert.deepEqual(seen,[]);
   el.byClass('pf-city')[0].dispatch('click');
   assert.deepEqual(seen,['a']);
   a.destroy(); a.destroy(); b.destroy();
@@ -51,7 +59,6 @@ test('two maps share a calendar but own their days, navigation and DOM', () => {
   assert.deepEqual(doc.forbidden,[]);
 });
 
-import { districts } from '../portfolio/portfolio-data.js';
 
 test('heat uses event counts and reviewed sites, with unknown distinct from zero', () => {
   const row={enrolled:10,sites:7,ae:40,pd:null,flags:{red:1,amber:2,reviewed:4}};

@@ -38,7 +38,7 @@ function camera(ocean, board, view, enter) {
     board.setAttribute('data-size', scale<.32?'tiny':scale<.49?'small':scale>.96?'large':'normal');
   }
   let flight;
-  function focus(country, animate = true) {
+  function focus(country, animate = true, id) {
     flight?.cancel();
     const before=board.getBoundingClientRect();
     const group=map.blocks.filter(b=>b.country===country);
@@ -50,6 +50,12 @@ function camera(ocean, board, view, enter) {
       view.y=(Math.min(...ys)+Math.max(...ys))/2;
       view.zoom=clamp(Math.min(map.width/(Math.max(...xs)-Math.min(...xs)+290),
         map.height/(Math.max(...ys)-Math.min(...ys)+255)),1.01,5);
+    }
+    const city=map.blocks.find(b=>b.id===id);
+    if (city && fit) {
+      const {width,height}=size();
+      view.x=city.x; view.y=city.y;
+      view.zoom=clamp(Math.min(width*.58,height*.72)/210/fit,1,8);
     }
     paint();
     const after=board.getBoundingClientRect();
@@ -147,7 +153,7 @@ function settlement(h, b, map, navigate, focus, path) {
   const color=colors[b.color%colors.length];
   const block=h('div',{class:'pf-block',style:{'--delay':-(seed(b.id)%3000)+'ms','--width':21000/map.width+'%',left:100*b.x/map.width+'%',top:100*b.y/map.height+'%','--country':color}},
     b.banner?h('button',{type:'button',class:'pf-banner',text:b.country,on:{click:()=>focus(b.country)}}):null,button);
-  let last, previous;
+  let last, previous, painted;
   function update(city,row,week,layer,started) {
     const rate=layer && started ? measure(layer,row,city.target) : null;
     const key=[layer,rate?.band,rate?.label,rate?.numerator,rate?.denominator].join();
@@ -182,9 +188,13 @@ function settlement(h, b, map, navigate, focus, path) {
     info.textContent=[city.entry?.name || city.name,city.country,detail.textContent || status].join(' · ') +
       (row?' · '+row.enrolled+' / '+(city.target??'?')+' enrolled · '+row.sites+' sites open · +'+extra+' in 7 days':'') +
       (layer?' · '+layers[layer].unit+' '+(rate?rate.label+' ('+rate.numerator+' / '+rate.denominator+')':'unknown'):'');
-    town(sprite.getContext('2d'),row || {enrolled:0,sites:0},city.target,color,b.id);
+    const art=[row?.enrolled,row?.sites,city.target].join();
+    if (art!==painted) {
+      town(sprite.getContext('2d'),row || {enrolled:0,sites:0},city.target,color,b.id);
+      painted=art;
+    }
   }
-  return { block,update,path,button };
+  return { block,update,path };
 }
 
 /** Mount the world map. The host supplies rows and owns the turn. */
@@ -213,6 +223,7 @@ export function mount(el,cities,options={}) {
   const scale=h('div',{class:'pf-legend pf-scale'});
   const legend=h('div',{class:'pf-keys'},statusKey,scale,note);
   const root=h('div',{class:'pf-map'},bar,nav,ocean,legend);
+  if (options.reducedMotion) root.setAttribute('data-still','true');
   el.appendChild(root);
   const nodes=new Map();
   const lens=camera(ocean,board,view,id=>{
@@ -235,8 +246,18 @@ export function mount(el,cities,options={}) {
     }
     setDay(day);
   }
+  function locate(id,animate=true) {
+    const city=cities.find(c=>c.id===id);
+    if (destroyed || !city) return false;
+    view.located=id;
+    lens.focus(view.country===city.country ? city.country : '',animate && !options.reducedMotion,id);
+    scope.value=view.country;
+    setDay(day);
+    return true;
+  }
   function focus(country) {
-    lens.focus(country);
+    view.located=null;
+    lens.focus(country,!options.reducedMotion);
     scope.value=view.country;
     setDay(day);
   }
@@ -280,6 +301,11 @@ export function mount(el,cities,options={}) {
       const d=turn-(options.clock?.offsets.get(city.id)??0);
       const row=city.series && snapshot(city.series,d);
       const week=city.series && snapshot(city.series,d-7);
+      const marked=view.located===city.id;
+      if (node.block.hasAttribute('data-found')!==marked) {
+        if (marked) node.block.setAttribute('data-found','');
+        else node.block.removeAttribute('data-found');
+      }
       if (node.block.hidden===show) node.block.hidden=!show;
       if (node.path.getAttribute('visibility')!==(show?'visible':'hidden'))
         node.path.setAttribute('visibility',show?'visible':'hidden');
@@ -310,7 +336,7 @@ export function mount(el,cities,options={}) {
     const node=nodes.get(id);
     return node && !node.block.hidden ? node.block.getBoundingClientRect() : null;
   }
-  return {root,anchor,setDay,setLayer,refresh,follow(){},select(){},on:emitter.on,destroy(){
+  return {root,anchor,locate,setDay,setLayer,refresh,follow(){},select(){},on:emitter.on,destroy(){
     if (destroyed) return;
     destroyed=true;
     emitter.clear(); lens.destroy(); nodes.clear();
