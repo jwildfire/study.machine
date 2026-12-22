@@ -60,6 +60,33 @@ test('two maps share a calendar but own their days, navigation and DOM', () => {
 });
 
 
+test('each town button is named for its study first, whatever the map size, layer or day', () => {
+  // The tiny map hides the name visually, and the rate badge and the "+N" gain come before it in the button,
+  // so the button carries its own name: the study's name, then what its label and card say.
+  const doc = createFakeDocument(), el = doc.createElement('div');
+  const series = {start:0,analysis:2,days:[{status:'Startup',enrolled:0,sites:0},
+    {status:'Enrolling',enrolled:4,sites:2,flags:{red:1,amber:0,reviewed:2}},{status:'Analysis done',enrolled:9,sites:3}]};
+  const rows = [{id:'a',country:'One',name:'<study>',phase:'P2',series,target:10},
+    {id:'p',country:'One',name:'Plan',planned:true,sites:5,target:40,months:12}];
+  const map = mountMap(el, rows, {clock:calendar(rows)});
+  const named = () => el.byClass('pf-city').map(b=>b.getAttribute('aria-label') || '');
+  for (const layer of ['', 'enrollment', 'monitoring']) {
+    map.setLayer(layer);
+    for (const day of [0, 1, 2]) {
+      map.setDay(day);
+      const [study, plan] = named();
+      assert.ok(study.startsWith('<study> · '), `${layer || 'no layer'}, day ${day}: ${study}`);
+      assert.ok(plan.startsWith('Plan · '), `${layer || 'no layer'}, day ${day}: ${plan}`);
+      assert.match(plan, /5 sites · 40 people · 12 mo/);
+    }
+  }
+  map.setLayer('enrollment');
+  map.setDay(1);
+  assert.equal(named()[0], '<study> · P2 · One · Enrolling · red flag · 4 / 10 enrolled · 2 sites open · +4 in 7 days · Enrolled / plan 40% (4 / 10)');
+  map.destroy();
+  assert.deepEqual(doc.forbidden,[]);
+});
+
 test('heat uses event counts and reviewed sites, with unknown distinct from zero', () => {
   const row={enrolled:10,sites:7,ae:40,pd:null,flags:{red:1,amber:2,reviewed:4}};
   assert.equal(measure('enrollment',row,20).label,'50%');
