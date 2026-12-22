@@ -31,7 +31,7 @@ jobs:
       - name: Assemble the site
         run: |
           mkdir -p _site/test/fixtures
-          cp -R index.html index.css core views demo adapter vendor LICENSE NOTICE PROVENANCE.md _site/
+          cp -R index.html index.css core views portfolio demo adapter vendor LICENSE NOTICE PROVENANCE.md _site/
           cp test/fixtures/tiny-study.js _site/test/fixtures/
       - uses: actions/upload-pages-artifact@v3
         with:
