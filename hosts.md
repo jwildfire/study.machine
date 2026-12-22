@@ -26,6 +26,10 @@ Where the pages are served from:
 |---|---|
 | `<owner>.github.io` | GitHub Pages serves the site once `pages.yaml` deploys it: the two pages, `core/`, `views/`, `demo/`, `adapter/`, `vendor/` (the vendored datasim study, the homepage's rainbow-hex stylesheets and its fonts), the made-up fixture, `LICENSE`, `NOTICE` and `PROVENANCE.md`. |
 
+Each page's link-share tags (`og:image` and the rest) name `share.png` on that same Pages address.
+The pages never load it themselves; a chat or social app that shows a preview of a shared link
+fetches it from there. `tools/share-image.js`, which remakes it, talks only to a local server.
+
 ## At test time
 
 None. `node --test test/*.test.js` reads files from the repository only (the datasim tests read

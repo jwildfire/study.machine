@@ -60,7 +60,7 @@ test('pages publishes only the site, not the tests, notes or workflow files', ()
   assert.ok(step, 'a plain shell step assembles the site');
   assert.deepEqual(step[1].trim().split(/\n\s*/), [
     'mkdir -p _site/test/fixtures',
-    'cp -R index.html index.css core views portfolio demo adapter vendor LICENSE NOTICE PROVENANCE.md _site/',
+    'cp -R index.html index.css share.png core views portfolio demo adapter vendor LICENSE NOTICE PROVENANCE.md _site/',
     'cp test/fixtures/tiny-study.js _site/test/fixtures/',
   ]);
   // what the published pages load must be in the site
