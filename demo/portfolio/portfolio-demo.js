@@ -10,6 +10,7 @@
 
 import { mountMap, mountCity, calendar } from '../../portfolio/index.js';
 import { createDom } from '../../core/dom.js';
+import { campusFor } from '../../views/classic/city.js';
 import { stepClock } from '../clock.js';
 import { portfolioRecords } from './records.js';
 
@@ -55,7 +56,7 @@ function start(host) {
   let frameId = null;
   let timer = { lastT: 0, acc: 0 };
   let city = null;
-  let returnFocus = null;
+  let shown = null;
 
   // --- controls ------------------------------------------------------------
   const playBtn = h('button', { type: 'button', class: 'demo-play', 'aria-pressed': 'false', on: { click: togglePlay } }, 'Play');
@@ -71,7 +72,7 @@ function start(host) {
     max: String(clock.end),
     step: '1',
     value: '0',
-    'aria-label': 'Portfolio day',
+    'aria-label': 'Portfolio turn',
     on: { input: () => seek(Number(slider.value)) },
   });
   const layerPicker = h(
@@ -83,7 +84,8 @@ function start(host) {
   const where = h('p', { class: 'pd-where', 'aria-live': 'polite' }, MAP_HINT);
 
   const world = h('div', { class: 'pd-world' });
-  const detail = h('div', { class: 'pd-detail', hidden: true });
+  const detail = h('div', { class: 'pd-detail' });
+  detail.hidden = true;
 
   clear(host);
   host.appendChild(
@@ -93,7 +95,7 @@ function start(host) {
       playBtn,
       h('span', { class: 'demo-speeds', role: 'group', 'aria-label': 'Speed' }, speedBtns),
       h('span', { class: 'demo-speeds', role: 'group', 'aria-label': 'Step' }, backBtn, fwdBtn),
-      h('label', { class: 'demo-field demo-slider-field' }, h('span', null, 'Day'), slider),
+      h('label', { class: 'demo-field demo-slider-field' }, h('span', null, 'Turn'), slider),
       h('label', { class: 'demo-field' }, h('span', null, 'Layer'), layerPicker),
       readout,
     ),
@@ -102,7 +104,7 @@ function start(host) {
     h(
       'p',
       { class: 'pd-note' },
-      `${playable} made-up studies and ${planned} made-up plans on one calendar. Every study, site, participant and name is generated in this page from a fixed seed; none comes from a real study, site or person. The monitoring flags come from made-up review cut-offs.`,
+      `${playable} studies and ${planned} plans on one calendar. Every study and plan here is made up. The sites, participants and events are generated in this page from a fixed seed. The monitoring flags come from made-up review cut-offs.`,
     ),
   );
   host.appendChild(where);
@@ -114,18 +116,46 @@ function start(host) {
   world.addEventListener('change', () => {
     if (layerPicker.value !== (view.layer || '')) layerPicker.value = view.layer || '';
   });
+  // The ocean clips the board with overflow: hidden, but focus can still scroll it, which would
+  // throw off the map's camera and pointer math. Its scroll position stays at the origin.
+  world.addEventListener(
+    'scroll',
+    (ev) => {
+      const el = ev.target;
+      if (!el || typeof el.getAttribute !== 'function' || !/\bpf-ocean\b/.test(el.getAttribute('class') || '')) return;
+      if (el.scrollTop) el.scrollTop = 0;
+      if (el.scrollLeft) el.scrollLeft = 0;
+    },
+    true,
+  );
+
+  /** The town button of a record on the map, found by its name label. */
+  function townOf(record) {
+    for (const b of map.root.querySelectorAll('.pf-city')) {
+      const label = b.querySelector('strong');
+      if (label && label.textContent === record.name) return b;
+    }
+    return null;
+  }
+
+  /** The visible name of a department in a study's city. */
+  function departmentName(study, id) {
+    const found = campusFor(study.departments).find((d) => d.id === id);
+    return found ? found.name : id;
+  }
 
   function navigate(id) {
     const record = cities.find((c) => c.id === id);
     if (!record || !record.series || !record.study || city) return;
-    returnFocus = doc.activeElement;
+    shown = record;
     world.hidden = true;
     detail.hidden = false;
+    layerPicker.disabled = true;
     city = mountCity(detail, record, { clock, back });
     city.on('select', onSelect);
     where.textContent = `In the city of ${record.name} (${record.country}, ${record.phase}). Back returns to the map.`;
     const first = city.root.querySelector('button');
-    if (first) first.focus();
+    if (first) first.focus({ preventScroll: true });
   }
 
   function back() {
@@ -134,15 +164,20 @@ function start(host) {
     city = null;
     detail.hidden = true;
     world.hidden = false;
+    layerPicker.disabled = false;
     map.setDay(clock.turn);
     where.textContent = MAP_HINT;
-    if (returnFocus && returnFocus.isConnected) returnFocus.focus();
-    returnFocus = null;
+    // back to the town just left, without letting focus scroll the clipped map
+    const town = townOf(shown);
+    shown = null;
+    if (town) town.focus({ preventScroll: true });
   }
 
   function onSelect(sel) {
-    if (!sel) return;
-    where.textContent = sel.kind === 'site' ? `Site ${sel.id} selected.` : `${sel.kind} ${sel.id} selected.`;
+    if (!sel || !shown) return;
+    if (sel.kind === 'site') where.textContent = `Site ${sel.id} selected.`;
+    else if (sel.kind === 'department') where.textContent = `Department ${departmentName(shown.study, sel.id)} selected.`;
+    else where.textContent = `${sel.kind} ${sel.id} selected.`;
   }
 
   // --- the clock -----------------------------------------------------------------
@@ -154,7 +189,7 @@ function start(host) {
     clock.turn = Math.max(0, Math.min(clock.end, Math.round(turn)));
     (city || map).setDay(clock.turn);
     slider.value = String(clock.turn);
-    readout.textContent = `Day ${clock.turn} of ${clock.end} · ${dateOf(clock.turn)}`;
+    readout.textContent = `Turn ${clock.turn} of ${clock.end} · ${dateOf(clock.turn)}`;
   }
 
   function setSpeed(days) {

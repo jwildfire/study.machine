@@ -184,7 +184,7 @@ test('views and the demo import only fixed relative paths inside the repository'
     [portfolioJs, /^(?:\.\/[a-z-]+|\.\.\/core\/[a-z-]+|\.\.\/views\/classic\/city)\.js$/],
     [viewJs, /^(?:\.\/[a-z-]+(?:\/[a-z-]+)?\.js|\.\.\/\.\.\/core\/[a-z-]+\.js)$/],
     [demoJs.filter((f) => !relative(ROOT, f).startsWith(join('demo', 'portfolio') + '/')), /^(?:\.\.\/(?:core|views|adapter|test\/fixtures)\/[a-z-]+|\.\/[a-z-]+)\.js$/],
-    [demoJs.filter((f) => relative(ROOT, f).startsWith(join('demo', 'portfolio') + '/')), /^(?:\.\.\/\.\.\/(?:core|portfolio)\/[a-z-]+|\.\.\/clock|\.\/[a-z-]+)\.js$/],
+    [demoJs.filter((f) => relative(ROOT, f).startsWith(join('demo', 'portfolio') + '/')), /^(?:\.\.\/\.\.\/(?:core|portfolio)\/[a-z-]+|\.\.\/\.\.\/views\/classic\/city|\.\.\/clock|\.\/[a-z-]+)\.js$/],
     [adapterJs, /^\.\.\/core\/[a-z-]+\.js$/],
   ];
   for (const [list, pattern] of allowed) {
