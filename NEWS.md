@@ -1,3 +1,30 @@
+# study.machine 0.3.3
+
+- A link-share picture. When a link to the site is shared in a chat or a social app, the preview
+  now shows `share.png`: a 1200 x 630 picture of the portfolio atlas, captured from the real page
+  at turn 600, with the name "study.machine" and the line "Simulated clinical studies, replayed day
+  by day". The studies in it are the made-up ones the portfolio page generates.
+- The home page, the demo and the portfolio page each carry a `description` and the link-share
+  tags: `og:type`, `og:site_name`, `og:title`, `og:description`, `og:url` (the page's own
+  address), `og:image` (the full address of `share.png`), its width, height and alt text, and
+  `twitter:card` (`summary_large_image`). The pages never load the picture themselves; each page's
+  content security policy is unchanged.
+- The Pages workflow now copies `share.png` into the site. Nothing else in it changed.
+- `tools/share-image.js` remakes the picture in headless Chromium from a local server, and keeps
+  only the chunks a PNG needs (no text, time or color-profile chunks).
+- No change to the six views, `core/`, `portfolio/` or `adapter/`.
+
+Checked: `node --test test/*.test.js` passes. New tests check that each of the three pages has
+every tag once, with its own address, the full image address, 1200 and 630, and
+`summary_large_image`; that `share.png` is a PNG of exactly 1200 x 630 (read from its header),
+under 1 MB, with no text chunks; and that the Pages workflow copies it. They failed before the
+change and pass after. The site was assembled as the Pages workflow does and each page opened in
+headless Chromium at 1280 x 800, with no console errors and no request to another host, and the
+tags were read back from the page.
+
+Not checked: how a given chat or social app shows the preview, and the published GitHub Pages
+site.
+
 # study.machine 0.3.2
 
 - Portfolio map: each town button now names its study first, at every map size and with any layer
