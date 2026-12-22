@@ -127,10 +127,12 @@ test('mountView refuses an unknown view, a missing element and a bad study', () 
 test('package.json exports point at real files and the views entry has the host API', async () => {
   const root = new URL('../', import.meta.url);
   const pkg = JSON.parse(readFileSync(new URL('package.json', root), 'utf8'));
-  assert.equal(pkg.version, '0.2.1');
+  assert.equal(pkg.version, '0.3.0');
   assert.equal(pkg.private, true);
   for (const target of Object.values(pkg.exports)) assert.ok(existsSync(new URL(target, root)), target);
   const mod = await import(new URL(pkg.exports['./views'], root));
+  const portfolio = await import(new URL(pkg.exports['./portfolio'], root));
+  for (const name of ['mountMap', 'mountCity', 'town', 'calendar', 'measure']) assert.ok(name in portfolio, name);
   for (const name of ['listViews', 'findView', 'mountView', 'VIEW_IDS', 'VIEWS']) assert.ok(name in mod, name);
   assert.ok('fromDatasimPrebuilt' in (await import(new URL(pkg.exports['./adapter/datasim'], root))));
   assert.ok('fromStudyBuilder' in (await import(new URL(pkg.exports['./adapter/studybuilder'], root))));

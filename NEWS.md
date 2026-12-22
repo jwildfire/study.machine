@@ -1,4 +1,4 @@
-# Unreleased
+# study.machine 0.3.0
 
 - Add an optional portfolio entry point for a shared calendar, hex map, heat layers and study cities. Hosts supply daily measures and keep their own clocks.
 
