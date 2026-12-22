@@ -3,7 +3,8 @@
 - Portfolio map: each town button now names its study first, at every map size and with any layer
   on. Before, a screen reader heard something else first. On the smallest map the study's name is
   hidden from view, so the button was read as its count ("♟ 12") or its plan line. With a layer
-  on, at any size, the rate badge came first ("Enrolled / plan 40%"). The button now carries its
+  on, at any size, the rate badge came first ("Enrolled / plan 40%"). With no layer, a study that
+  gained people that week was read with its gain first ("+4"). The button now carries its
   own label: the study's name, then its phase, therapeutic area, status, a red or amber flag,
   the counts and the layer's rate. That is what the label and the hover card show.
 - No change to how the map looks, to the six views, `core/` or `adapter/`.
