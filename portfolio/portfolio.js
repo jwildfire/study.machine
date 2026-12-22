@@ -185,9 +185,13 @@ function settlement(h, b, map, navigate, focus, path) {
     smoke.hidden=!(row?.sites && row.enrolled);
     fill.style.setProperty('width',share*100+'%');
     detail.textContent=city.planned ? [city.sites??'?', 'sites ·', city.target??'?', 'people ·', city.months??'?', 'mo'].join(' ') : city.error || '';
-    info.textContent=[city.entry?.name || city.name,city.country,detail.textContent || status].join(' · ') +
-      (row?' · '+row.enrolled+' / '+(city.target??'?')+' enrolled · '+row.sites+' sites open · +'+extra+' in 7 days':'') +
-      (layer?' · '+layers[layer].unit+' '+(rate?rate.label+' ('+rate.numerator+' / '+rate.denominator+')':'unknown'):'');
+    const counts=row ? row.enrolled+' / '+(city.target??'?')+' enrolled · '+row.sites+' sites open · +'+extra+' in 7 days' : '';
+    const heat=layer ? layers[layer].unit+' '+(rate?rate.label+' ('+rate.numerator+' / '+rate.denominator+')':'unknown') : '';
+    info.textContent=[city.entry?.name || city.name,city.country,detail.textContent || status,counts,heat].filter(Boolean).join(' · ');
+    // The button's own name starts with the study's, at every map size: the tiny map hides the name visually, and the
+    // rate badge and the gain come before it in the button.
+    button.setAttribute('aria-label',[city.name,city.phase,city.country,status,alert==='!!'?'red flag':alert?'amber flag':'',
+      detail.textContent,counts,heat].filter(Boolean).join(' · '));
     const art=[row?.enrolled,row?.sites,city.target].join();
     if (art!==painted) {
       town(sprite.getContext('2d'),row || {enrolled:0,sites:0},city.target,color,b.id);
