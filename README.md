@@ -11,6 +11,9 @@ up by hand (the test fixtures). None of it comes from a real study, site or pers
 
 datasim was renamed sim.data on 19 Dec 2026 (https://github.com/jwildfire/sim.data). The vendored study and the adapter keep the datasim 0.1.0 names because the study was released under that name.
 
+For several studies on one calendar, see the optional [portfolio entry point](portfolio/README.md).
+It draws a zoomable atlas with heat layers and a city built on Classic.
+
 ## What is here
 
 | Path | What it is |

@@ -1,3 +1,7 @@
+# Unreleased
+
+- Add an optional portfolio entry point for a shared calendar, hex map, heat layers and study cities. Hosts supply daily measures and keep their own clocks.
+
 # study.machine 0.2.1
 
 - Flow chart: each raw table's bar now fills against that table's own total at the close of the
