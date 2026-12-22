@@ -199,3 +199,33 @@
 .pf-cart:before,.pf-cart:after { content:""; position:absolute; height:.42cqw; width:.42cqw; border-radius:50%; background:#573122; top:80%; }
 .pf-cart:before { left:-10%; }
 .pf-cart:after { right:-10%; }
+
+/* Each path covers the study's hexes. The terrain remains visible underneath. */
+.pf-heat { position:absolute; inset:0; width:100%; height:100%; opacity:.79; pointer-events:none; }
+.pf-heat path { stroke:#13243755; stroke-width:.95; }
+.pf-map[data-layer=""] .pf-heat,.pf-map[data-layer=""] .pf-rate,
+.pf-map:not([data-layer=""]) .pf-gain,.pf-keys [hidden] { display:none; }
+.pf-map:not([data-layer=""]) .pf-terrain { filter:saturate(.44) brightness(.81); }
+.pf-nav .pf-layer { flex:none; border-color:#64cebf; color:#bef8e4; padding-inline:5px; }
+.pf-layer option,.pf-nav option { background:#152638; color:#fff; }
+.pf-rate {
+  position:absolute; top:8%; right:1%; padding:.1em .42em; background:#081726;
+  color:#fff; font-size:1.17em; border-radius:2px; border:1px solid #e2f1fe;
+  box-shadow:inset .3em 0 var(--heat),0 2px 4px #10142599; padding-left:.64em;
+}
+.pf-keys { text-align:center; color:#c9ddea; }
+.pf-keys > span:not(:empty) { display:block; padding:1px 4px; font-size:10px; }
+.pf-scale b { color:#fff3ce; font-weight:600; }
+.pf-scale span { display:inline-flex; gap:4px; align-items:center; white-space:nowrap; }
+.pf-scale i { width:1.3em; height:1em; box-shadow:inset 0 0 0 1px #ffffff52; border-radius:2px; }
+.pf-board[data-size=tiny] .pf-rate { top:5%; right:0; font-size:9px; }
+@container (max-width:760px) {
+  .pf-program { display:none; }
+  .pf-trend { flex:1; }
+}
+@container (max-width:540px) {
+  .pf-trend { display:none; }
+  .pf-nav select:first-of-type { flex:1; }
+  .pf-scale b { width:100%; }
+  .pf-scale span { gap:2px; }
+}

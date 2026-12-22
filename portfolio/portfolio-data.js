@@ -97,3 +97,41 @@ export function layout(cities) {
   }));
   return { width,height,blocks,tiles };
 }
+
+/** Fixed descriptive scales. The same value has the same shade at any turn and zoom. */
+export const layers = {
+  enrollment: {name:'Enrollment', unit:'Enrolled / plan', percent:true, breaks:[0,25,50,75,100]},
+  monitoring: {name:'Monitoring', unit:'Flagged / reviewed sites', percent:true, breaks:[0,10,25,50,75]},
+  safety: {name:'Safety', unit:'AEs per 100 enrolled', breaks:[0,200,300,400,450]},
+  deviations: {name:'Deviations', unit:'Deviations per 100 enrolled', breaks:[0,300,375,400,425]}
+};
+
+/** A rate per 100. Events may repeat. A missing table or denominator has no rate. */
+export function measure(layer, row, target) {
+  if (!row || !Object.hasOwn(layers,layer)) return null;
+  const spec=layers[layer], review=row.flags;
+  const numerator=layer==='enrollment' ? row.enrolled : layer==='monitoring' ?
+    review && review.red+review.amber : layer==='safety' ? row.ae : row.pd;
+  const denominator=layer==='enrollment' ? Number(target) : layer==='monitoring' ? review?.reviewed : row.enrolled;
+  if (!Number.isFinite(numerator) || !Number.isFinite(denominator) || denominator<=0) return null;
+  const value=numerator*100/denominator;
+  const band=spec.breaks.findLastIndex(n=>value>=n);
+  // Keep a value just below a boundary in its own bin even at label precision.
+  const label=value>0 && value<.1 ? '<0.1' : String(Math.floor(value*10)/10);
+  return {band, label:label+(spec.percent?'%':''), numerator, denominator};
+}
+
+/** Assign each hex once, within its own country, regardless of load order. */
+export function districts({blocks,tiles}) {
+  const paths=new Map(blocks.map(b=>[b.id,'']));
+  for (const t of tiles) {
+    let best, distance=Infinity;
+    for (const b of blocks) {
+      if (b.color!==t.color) continue;
+      const d=(t.x-b.x)**2+(t.y-b.y)**2;
+      if (d<distance) { best=b.id; distance=d; }
+    }
+    paths.set(best,paths.get(best)+'M'+t.x+' '+(t.y-14)+'l12 7v14l-12 7-12-7v-14Z');
+  }
+  return paths;
+}

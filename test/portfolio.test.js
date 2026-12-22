@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { calendar, mountMap, town } from '../portfolio/index.js';
+import { calendar, mountMap, town, measure, layout } from '../portfolio/index.js';
 import { checkView, checkHandle } from '../core/contract.js';
 import { tinyStudy } from './fixtures/tiny-study.js';
 import { createFakeDocument } from './helpers/fake-dom.js';
@@ -49,4 +49,27 @@ test('two maps share a calendar but own their days, navigation and DOM', () => {
   a.destroy(); a.destroy(); b.destroy();
   assert.equal(el.childNodes.length,0);
   assert.deepEqual(doc.forbidden,[]);
+});
+
+import { districts } from '../portfolio/portfolio-data.js';
+
+test('heat uses event counts and reviewed sites, with unknown distinct from zero', () => {
+  const row={enrolled:10,sites:7,ae:40,pd:null,flags:{red:1,amber:2,reviewed:4}};
+  assert.equal(measure('enrollment',row,20).label,'50%');
+  assert.equal(measure('enrollment',row,null),null);
+  assert.equal(measure('monitoring',row).label,'75%');
+  assert.equal(measure('monitoring',{...row,flags:null}),null);
+  assert.equal(measure('safety',row).label,'400');
+  assert.equal(measure('deviations',row),null);
+  assert.equal(measure('deviations',{...row,pd:0}).label,'0');
+  assert.equal(measure('safety',{...row,enrolled:0}),null);
+  const map=layout([{id:'a',country:'One'},{id:'b',country:'One'},{id:'c',country:'Two'}]);
+  const paths=districts(map);
+  assert.equal(paths.size,3);
+  assert.equal([...paths.values()].join('').split('M').length-1,map.tiles.length);
+  for (const tile of map.tiles) {
+    const distance=b=>(b.x-tile.x)**2+(b.y-tile.y)**2;
+    const near=map.blocks.filter(b=>b.color===tile.color).sort((a,b)=>distance(a)-distance(b))[0];
+    assert.ok(paths.get(near.id).includes('M'+tile.x+' '+(tile.y-14)+'l'));
+  }
 });
