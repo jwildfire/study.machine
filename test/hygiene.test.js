@@ -23,6 +23,7 @@ const files = walk(ROOT);
 const under = (dir) => files.filter((f) => relative(ROOT, f).startsWith(dir + '/') && extname(f) === '.js');
 const coreJs = under('core');
 const viewJs = under('views');
+const portfolioJs = under('portfolio');
 const demoJs = under('demo');
 const adapterJs = under('adapter');
 
@@ -123,7 +124,7 @@ test('views keep the same rules as core', () => {
   for (const folder of ['classic', 'under-city', 'subway', 'flow', 'factory', 'tree']) {
     assert.ok(viewJs.some((f) => relative(ROOT, f).startsWith(join('views', folder) + '/')), `views/${folder} is scanned`);
   }
-  for (const file of viewJs) {
+  for (const file of [...viewJs, ...portfolioJs]) {
     assert.deepEqual(problemsIn(readFileSync(file, 'utf8')), [], relative(ROOT, file));
   }
 });
@@ -174,6 +175,7 @@ test('every source file can be scanned', () => {
 
 test('views and the demo import only fixed relative paths inside the repository', () => {
   const allowed = [
+    [portfolioJs, /^(?:\.\/[a-z-]+|\.\.\/core\/[a-z-]+|\.\.\/views\/classic\/city)\.js$/],
     [viewJs, /^(?:\.\/[a-z-]+(?:\/[a-z-]+)?\.js|\.\.\/\.\.\/core\/[a-z-]+\.js)$/],
     [demoJs, /^(?:\.\.\/(?:core|views|adapter|test\/fixtures)\/[a-z-]+|\.\/[a-z-]+)\.js$/],
     [adapterJs, /^\.\.\/core\/[a-z-]+\.js$/],
@@ -198,7 +200,7 @@ test('core imports only core modules, by fixed relative paths', () => {
 });
 
 test('every export in core, the views and the adapter has a JSDoc comment', () => {
-  for (const file of [...coreJs, ...viewJs, ...adapterJs]) {
+  for (const file of [...coreJs, ...viewJs, ...portfolioJs, ...adapterJs]) {
     if (file.endsWith('index.js')) continue; // re-exports only
     const src = readFileSync(file, 'utf8');
     for (const m of src.matchAll(/^export (?:const|function|class) (\w+)/gm)) {

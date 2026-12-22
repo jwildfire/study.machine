@@ -1,6 +1,6 @@
 {
   "name": "study.machine",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Views that replay a simulated clinical study day by day, behind one small contract.",
   "type": "module",
   "private": true,
@@ -8,6 +8,7 @@
   "main": "core/index.js",
   "exports": {
     ".": "./core/index.js",
+    "./portfolio": "./portfolio/index.js",
     "./views": "./views/index.js",
     "./adapter/datasim": "./adapter/datasim.js",
     "./adapter/studybuilder": "./adapter/studybuilder.js"
