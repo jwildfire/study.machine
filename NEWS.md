@@ -1,3 +1,20 @@
+# development version
+
+- Risk colors are back on site roofs in the classic city. A site's roof is green, amber or red by
+  its risk flag on the day shown, as in Sim Study, and light gray (`#cfcfcf`) before its first
+  review, or when the study says nothing about flags. Going back in time shows the earlier color.
+  The flag is also said in words: each site's key reads "..., red flag" and the status line (the
+  canvas's text for a screen reader) adds "Site flags: 1 red, 2 amber."
+- The study object gets one optional field: a site's `flags`, a list of `{ day, flag }` in rising day
+  order, with `flag` one of `green`, `amber`, `red` or `null` (a review with no result). A study
+  without it is valid and draws as before. `validateStudy` checks it; `siteFlagAt(site, day)` and
+  `SITE_FLAGS` are exported from `core`.
+- The study.builder adapter fills it from the monthly reviews when the opened study has
+  `at(date)`: a site's flag is its worst absolute `Flag` over its site metrics (not the risk score),
+  at most 2, from the review's day. This is Sim Study's own rule. The datasim adapter has no
+  reviews and gives none.
+- The other five views are unchanged.
+
 # study.machine 0.3.3
 
 - A link-share picture. When a link to the site is shared in a chat or a social app, the preview

@@ -12,6 +12,7 @@ import {
   RING,
   CAMPUS,
   CITY_COLORS,
+  ROOF_COLORS,
   layoutCity,
   projection,
   perFloorFor,
@@ -648,4 +649,90 @@ test('mount works for 1..18 sites and refuses a study that is not valid', () => 
   bad.meta.endDay = -1;
   assert.throws(() => classic.mount(doc.createElement('div'), bad), TypeError);
   assert.throws(() => classic.mount(null, tinyStudy()), TypeError);
+});
+
+// --- site flags on the roofs ------------------------------------------------------
+
+/** The fixture with made-up flags: S01 green from day 20, red from 60, no result from 100; S02 amber from 10; S03 has none. */
+function flaggedStudy() {
+  const s = tinyStudy();
+  s.sites[0].flags = [{ day: 20, flag: 'green' }, { day: 60, flag: 'red' }, { day: 100, flag: null }];
+  s.sites[1].flags = [{ day: 10, flag: 'amber' }];
+  return s;
+}
+
+test('the roof colors are Sim Study\'s, and a site with no flag keeps the neutral roof', () => {
+  assert.deepEqual({ ...ROOF_COLORS }, { green: '#4fae49', amber: '#e0a526', red: '#d2443a' });
+  assert.equal(CITY_COLORS.siteRoof, '#cfcfcf');
+  const roofs = (study, day) => sceneFor(study, day).sites.map((x) => [x.flag, x.roof]);
+  // a study with no flags draws as before: every roof neutral
+  for (const day of [0, 60, 119]) {
+    assert.deepEqual(roofs(tinyStudy(), day), [[null, '#cfcfcf'], [null, '#cfcfcf'], [null, '#cfcfcf']]);
+  }
+});
+
+test('a site\'s roof follows the day shown: gray before its first flag, then its color, and the past comes back', () => {
+  const s = flaggedStudy();
+  const roof = (day, i) => sceneFor(s, day).sites[i].roof;
+  assert.equal(roof(15, 0), '#cfcfcf'); // S01 is open, with no review yet
+  assert.equal(roof(30, 0), '#4fae49');
+  assert.equal(roof(60, 0), '#d2443a');
+  assert.equal(roof(105, 0), '#cfcfcf'); // a review with no result
+  assert.equal(roof(30, 1), '#e0a526');
+  assert.equal(roof(30, 2), '#cfcfcf');
+  // going back in time shows the earlier color, whatever days came before
+  const seen = [105, 60, 30, 15].map((d) => roof(d, 0));
+  assert.deepEqual(seen, ['#cfcfcf', '#d2443a', '#4fae49', '#cfcfcf']);
+});
+
+test('the roof is painted in the flag color, and in no flag color without a flag', () => {
+  const flagColors = new Set(Object.values(ROOF_COLORS));
+  const fills = (study, day) => {
+    const ctx = recordingContext();
+    paintCity(ctx, sceneFor(study, day), proj, layoutCity(study.sites.length));
+    return ctx.log.filter((c) => c[0] === 'set' && c[1] === 'fillStyle').map((c) => c[2]);
+  };
+  const s = flaggedStudy();
+  const at60 = fills(s, 60); // S01 red, S02 amber, S03 still a lot
+  assert.ok(at60.includes('#d2443a'));
+  assert.ok(at60.includes('#e0a526'));
+  assert.ok(!at60.includes('#4fae49'));
+  assert.ok(fills(s, 30).includes('#4fae49'));
+  assert.ok(!fills(s, 105).includes('#d2443a'));
+  // no flags: none of the three colors is used anywhere
+  for (const day of [0, 60, 119]) assert.ok(!fills(tinyStudy(), day).some((c) => flagColors.has(c)), `day ${day}`);
+});
+
+test('the flag is also said in words: the site keys and the status line', () => {
+  const { doc } = makeDoc();
+  const host = doc.createElement('div');
+  const handle = classic.mount(host, flaggedStudy(), { reducedMotion: true });
+  const keyText = (i) => host.byClass('sm-classic-key')[i].textContent;
+  const status = () => host.byClass('sm-classic-status')[0].textContent;
+  handle.setDay(60);
+  assert.match(keyText(0), /^Site Alpha: \d+ enrolled, red flag$/);
+  assert.match(keyText(1), /, amber flag$/);
+  assert.match(keyText(2), /^Site Charlie: \d+ enrolled$/); // no flag, no words
+  assert.match(status(), /Site flags: 1 red, 1 amber\./);
+  handle.setDay(30);
+  assert.match(keyText(0), /, green flag$/);
+  assert.match(status(), /Site flags: 1 amber, 1 green\./);
+  handle.setDay(5); // nothing flagged yet
+  assert.doesNotMatch(keyText(0), /flag/);
+  assert.doesNotMatch(status(), /Site flags/);
+  handle.destroy();
+  // a study with no flags says nothing about them
+  const plain = doc.createElement('div');
+  const h2 = classic.mount(plain, tinyStudy(), { reducedMotion: true });
+  h2.setDay(60);
+  assert.doesNotMatch(plain.byClass('sm-classic-status')[0].textContent, /flag/);
+  assert.ok(plain.byClass('sm-classic-key').slice(0, 3).every((k) => !/flag/.test(k.textContent)));
+  h2.destroy();
+});
+
+test('a study with malformed flags is refused by mount', () => {
+  const { doc } = makeDoc();
+  const s = tinyStudy();
+  s.sites[0].flags = [{ day: 5, flag: 'purple' }];
+  assert.throws(() => classic.mount(doc.createElement('div'), s, { reducedMotion: true }));
 });

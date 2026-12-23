@@ -170,7 +170,13 @@ export function mount(el, study, options = {}) {
 
   function describe() {
     const open = scene.sites.filter((s) => s.mode === 'open').length;
-    const text = `Day ${state.day}, ${state.phase}. ${open} of ${study.sites.length} sites open. Lit: ${scene.buildings
+    const flagged = ['red', 'amber', 'green']
+      .map((f) => [f, scene.sites.filter((s) => s.mode === 'open' && s.flag === f).length])
+      .filter((x) => x[1] > 0)
+      .map((x) => `${x[1]} ${x[0]}`);
+    const text = `Day ${state.day}, ${state.phase}. ${open} of ${study.sites.length} sites open.${
+      flagged.length ? ` Site flags: ${flagged.join(', ')}.` : ''
+    } Lit: ${scene.buildings
       .filter((b) => b.lit)
       .map((b) => b.name)
       .join(', ')}.`;
@@ -179,7 +185,7 @@ export function mount(el, study, options = {}) {
     for (const s of scene.sites) {
       const b = siteButtons.get(s.id);
       if (!b) continue;
-      b.textContent = `${s.name || s.id}: ${s.mode === 'open' ? `${s.enrolled} enrolled` : s.label}`;
+      b.textContent = `${s.name || s.id}: ${s.mode === 'open' ? `${s.enrolled} enrolled${s.flag ? `, ${s.flag} flag` : ''}` : s.label}`;
       b.setAttribute('aria-pressed', String(s.picked));
     }
     for (const d of scene.buildings) {

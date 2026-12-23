@@ -72,8 +72,12 @@ or text.
 - **Departments.** The seven buildings keep their places, sizes and colors. The head-office
   building's label is spelled out as "Headquarters". Each building has a department id that is
   sent with `select`; `study.departments` may rename them.
-- **Roofs and signs.** Site roofs stay a neutral grey: the study object has no site risk flags, so
-  Sim Study's green, amber and red roofs and its "!" sign are not drawn. Monitor vans and the
+- **Roofs and signs.** A site's roof is Sim Study's risk color on the day shown (green `#4fae49`,
+  amber `#e0a526`, red `#d2443a`; `ROOF` in ui.js) when the study gives the site `flags`
+  (`study.sites[].flags`, filled by the study.builder adapter from gsm's monthly results). Before a
+  site's first flag, or with no `flags`, the roof keeps Sim Study's neutral `#cfcfcf`, as a site with
+  no review. Sim Study's "!" sign over a red site is not drawn. The flag is also said in words on
+  the site's key and the status line. Monitor vans and the
   "monitor on the way" sign are left out: the study object has no monitoring-visit events.
 - **Vans.** As in Sim Study, a van leaves each site that sent data on a day: here, each site with
   an event on that day (rows belong to events, so this covers every site with rows). When the

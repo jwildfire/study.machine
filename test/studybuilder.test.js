@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fromStudyBuilder, parseCsv, DOMAINS, STUDYBUILDER_SOURCE } from '../adapter/studybuilder.js';
-import { validateStudy, dayOfDate, rowsForEvent } from '../core/study.js';
+import { validateStudy, dayOfDate, rowsForEvent, siteFlagAt } from '../core/study.js';
 import { createReplay } from '../core/replay.js';
 import { VIEW_IDS, mountView } from '../views/index.js';
 import { checkHandle } from '../core/contract.js';
@@ -317,3 +317,49 @@ for (const id of VIEW_IDS) {
     }
   });
 }
+
+test('site flags come from the reviews, as counted by hand on the fixture', () => {
+  const flagged = fromStudyBuilder(tinyBuiltStudy({ reviews: true }));
+  assert.deepEqual(validateStudy(flagged), []);
+  const flags = (id) => flagged.sites.find((s) => s.id === id).flags;
+  // the review with a problem (day 59) is left out; days are the dates' days from 2030-01-01
+  assert.deepEqual(flags('SITE01'), [{ day: 30, flag: 'amber' }, { day: 89, flag: 'red' }]);
+  assert.deepEqual(flags('SITE02'), [{ day: 30, flag: 'green' }, { day: 89, flag: 'amber' }]); // its risk score of 2 does not count
+  assert.deepEqual(flags('SITE03'), [{ day: 30, flag: null }, { day: 89, flag: 'green' }]); // no rows at the first review
+  const site1 = flagged.sites.find((s) => s.id === 'SITE01');
+  assert.deepEqual([29, 30, 88, 89].map((d) => siteFlagAt(site1, d)), [null, 'amber', 'amber', 'red']);
+});
+
+test('a study with no reviews has no site flags and is the same as before', () => {
+  const plain = fromStudyBuilder(tinyBuiltStudy());
+  assert.ok(plain.sites.every((s) => !('flags' in s)));
+  // an opened study whose reviews have no Results table gives each site a flag of none, and is still valid
+  const noTable = tinyBuiltStudy();
+  noTable.at = () => ({ table: () => null });
+  const empty = fromStudyBuilder(noTable);
+  assert.deepEqual(validateStudy(empty), []);
+  assert.deepEqual(empty.sites[0].flags, [{ day: 30, flag: null }, { day: 89, flag: null }]);
+  // an `at` that throws is read as no result
+  const throwing = tinyBuiltStudy();
+  throwing.at = () => {
+    throw new Error('made-up failure');
+  };
+  assert.deepEqual(fromStudyBuilder(throwing).sites[0].flags, [{ day: 30, flag: null }, { day: 89, flag: null }]);
+  // everything but the flags is the same
+  const flagged = fromStudyBuilder(tinyBuiltStudy({ reviews: true }));
+  const strip = (s) => ({ ...s, sites: s.sites.map(({ flags, ...rest }) => rest) });
+  assert.deepEqual(strip(flagged), strip(plain));
+});
+
+test('two reviews on one day count once, the later one; reviews outside the study move into it', () => {
+  const o = tinyBuiltStudy({ reviews: true });
+  const at = o.at;
+  o.history = [
+    { date: '2030-01-31', number: 1, problem: null },
+    { date: '2030-03-31', number: 2, problem: null },
+    { date: '2030-04-30', number: 3, problem: null }, // after the end: counts on the last day, 89
+  ];
+  o.at = (date) => (date === '2030-04-30' ? at('2030-01-31') : at(date));
+  const f = fromStudyBuilder(o).sites.find((s) => s.id === 'SITE01').flags;
+  assert.deepEqual(f, [{ day: 30, flag: 'amber' }, { day: 89, flag: 'amber' }]);
+});

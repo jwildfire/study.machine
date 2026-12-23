@@ -9,7 +9,7 @@ test('the public API is exported from core/index.js', () => {
     'clear', 'createDom', 'checkProp', 'checkTag',
     'createStage', 'computeFit', 'canvasSize', 'toStageCoords',
     'PALETTE', 'STATUS_COLORS', 'STATUS_NAMES', 'TABLE_COLORS', 'LANE_COLORS',
-    'validateStudy', 'dateOf', 'rowsForEvent', 'eventsForParticipant',
+    'validateStudy', 'SITE_FLAGS', 'siteFlagAt', 'dateOf', 'rowsForEvent', 'eventsForParticipant',
     'createReplay', 'PHASES', 'statusOf',
     'mountFollowPanel', 'layoutTimeline', 'factsFor', 'tallyRows', 'eventDetail',
   ];

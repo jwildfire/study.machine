@@ -96,6 +96,17 @@
  *   have are absent; nothing is invented.
  * - Snapshots: the days of `history` entries without a problem, within the
  *   study (`options.snapshots: 'none'` for none).
+ * - Site flags: when the opened study has `at(date)` (the study as it stood on a
+ *   date, with `table(layer, id)`), each `history` entry without a problem is a
+ *   review: its `reporting` / `Results` table gives each site a flag from that
+ *   day. As Sim Study counts it, a site's flag is the worst absolute `Flag`
+ *   (at most 2) over its rows with `GroupLevel` `Site`, leaving out the risk
+ *   score (a `MetricID` starting `srs` or `Analysis_srs`, any case): 0 is
+ *   `green`, 1 `amber`, 2 `red`; a site with no row at a review has `null`. The
+ *   review's day is its date's day, as Sim Study clocks it: not before day 0 and
+ *   not after the last day. Two reviews on one day: the later one counts. The
+ *   result is each site's `flags` (see `core/study.js`). With no `at`, no
+ *   reviews or no readable `Results` table in any, no site has `flags`.
  *
  * What does not fit is dropped (a participant whose site is not a site, a row
  * whose participant is not a participant) and counted in `meta.sourceInfo`;
@@ -105,7 +116,7 @@
  * @module adapter/studybuilder
  */
 
-import { parseDate } from '../core/study.js';
+import { parseDate, SITE_FLAGS } from '../core/study.js';
 
 /**
  * The name the adapter gives its source in `meta.sourceInfo.name`.
@@ -443,6 +454,39 @@ export function fromStudyBuilder(opened, options = {}) {
     for (const [x, d] of s.extra) write('SITE', x, e.id, d);
   }
   const siteOpen = new Map(sites.map((s) => [s.id, s.openDay]));
+
+  // site risk flags, from the monthly reviews' gsm results (see the module notes)
+  if (typeof opened.at === 'function') {
+    const isRisk = (r) => /^(Analysis_)?srs/i.test(String(r.MetricID ?? ''));
+    const reviews = [];
+    history.forEach((h, order) => {
+      if (h.problem) return;
+      let results = null;
+      try {
+        const snap = opened.at(h.date);
+        if (!snap) return;
+        const t = typeof snap.table === 'function' ? snap.table('reporting', 'Results') : null;
+        results = t && typeof t.text === 'string' ? parseCsv(t.text).records : [];
+      } catch {
+        results = [];
+      }
+      reviews.push({ day: Math.min(endDay, Math.max(0, rawDay(dateText(h.date)))), order, results });
+    });
+    reviews.sort((a, b) => a.day - b.day || a.order - b.order);
+    const byDay = new Map();
+    for (const rv of reviews) byDay.set(rv.day, rv);
+    const days = Array.from(byDay.keys()).sort((a, b) => a - b);
+    if (days.length > 0) {
+      for (const site of sites) {
+        site.flags = days.map((day) => {
+          const mine = byDay.get(day).results.filter((r) => r.GroupLevel === 'Site' && !isRisk(r) && String(r.GroupID) === site.id);
+          if (mine.length === 0) return { day, flag: null };
+          const worst = Math.min(2, Math.max(0, ...mine.map((r) => Math.abs(Number(r.Flag) || 0))));
+          return { day, flag: SITE_FLAGS[Math.floor(worst)] ?? SITE_FLAGS[2] };
+        });
+      }
+    }
+  }
 
   // participants: whose rows each table holds
   const subjOf = new Map();

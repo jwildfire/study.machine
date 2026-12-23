@@ -4,7 +4,7 @@
  * ```text
  * study = {
  *   meta:         { title, seed, startDate, endDay, source },
- *   sites:        [{ id, name, country, openDay, closeDay }],
+ *   sites:        [{ id, name, country, openDay, closeDay, flags? }],
  *   departments:  [{ id, name }]                                   optional
  *   participants: [{ id, site, screenDay, enrollDay, randDay, arm, endDay, outcome }],
  *   events:       [{ id, parent, type, workflow, day, participant, site }],
@@ -20,6 +20,13 @@
  * (for example the day the row reached the database). The replay then counts a
  * row from that day instead of its event's day; a row whose cell is empty
  * (`null` or `undefined`) falls back to its event's day.
+ *
+ * Site fields: `flags` is optional: the site's risk flag over time, as a list of
+ * `{ day, flag }` in rising day order, where `flag` is one of {@link SITE_FLAGS}
+ * (`'green'`, `'amber'`, `'red'`) or `null` for a review that gave the site no
+ * result. From its `day` an entry holds until the next one. Before the first
+ * entry a site has no flag. A study with no `flags` is valid and its sites have
+ * no flag. See {@link siteFlagAt}.
  *
  * Participant fields:
  *
@@ -40,6 +47,12 @@
  * @type {ReadonlyArray<'ongoing'|'screen-failed'|'completed'|'withdrew'|'died'>}
  */
 export const OUTCOMES = Object.freeze(['ongoing', 'screen-failed', 'completed', 'withdrew', 'died']);
+
+/**
+ * The risk flags a site may have, from least to most worrying.
+ * @type {ReadonlyArray<'green'|'amber'|'red'>}
+ */
+export const SITE_FLAGS = Object.freeze(['green', 'amber', 'red']);
 
 const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 const TABLE_NAME_PATTERN = /^[A-Za-z][A-Za-z0-9_]*$/;
@@ -131,6 +144,21 @@ export function validateStudy(study) {
       if (s.closeDay != null) {
         if (!inRange(s.closeDay)) add(`${p}.closeDay`, 'must be a day within the study, or null');
         else if (isDay(s.openDay) && s.closeDay < s.openDay) add(`${p}.closeDay`, 'is before openDay');
+      }
+      if (s.flags !== undefined) {
+        if (!Array.isArray(s.flags)) {
+          add(`${p}.flags`, 'must be an array when present');
+        } else {
+          s.flags.forEach((f, j) => {
+            const q = `${p}.flags[${j}]`;
+            if (!isObject(f)) return add(q, 'must be an object');
+            if (!inRange(f.day)) add(`${q}.day`, 'must be a day within the study');
+            else if (j > 0 && isObject(s.flags[j - 1]) && isDay(s.flags[j - 1].day) && !(f.day > s.flags[j - 1].day)) {
+              add(`${q}.day`, 'must be later than the one before');
+            }
+            if (f.flag !== null && !SITE_FLAGS.includes(f.flag)) add(`${q}.flag`, `must be one of ${SITE_FLAGS.join(', ')}, or null`);
+          });
+        }
       }
     });
   }
@@ -401,4 +429,24 @@ export function participantById(study, participantId) {
  */
 export function siteById(study, siteId) {
   return (study.sites || []).find((s) => s.id === siteId) || null;
+}
+
+/**
+ * A site's risk flag on a day: the flag of its last entry in `flags` on or
+ * before that day. Going back in time gives the earlier flag.
+ *
+ * @param {{flags?: Array<{day: number, flag: ?string}>}} site
+ * @param {number} day
+ * @returns {?('green'|'amber'|'red')}  `null` before the first entry, for a
+ *   review with no result, or when the site has no `flags` (or malformed ones).
+ */
+export function siteFlagAt(site, day) {
+  const list = site && Array.isArray(site.flags) ? site.flags : null;
+  if (!list) return null;
+  let found = null;
+  for (const f of list) {
+    if (!isObject(f) || !(f.day <= day)) continue;
+    found = SITE_FLAGS.includes(f.flag) ? f.flag : null;
+  }
+  return found;
 }

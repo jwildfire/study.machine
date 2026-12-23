@@ -70,6 +70,10 @@ export function mount(el, study, options) {
 
 See `core/contract.js` for the full rules.
 
+A study's sites may carry an optional `flags` list, `[{ day, flag }]` in rising day order, where `flag` is
+`'green'`, `'amber'`, `'red'` or `null`. From its day an entry holds until the next. A study without it is
+valid; the classic city then keeps every roof neutral. `siteFlagAt(site, day)` reads it.
+
 ## Using the core
 
 Plain ES modules, no build step and no dependencies:
@@ -200,6 +204,13 @@ const study = fromStudyBuilder(opened, { title: 'My study' });
 - Tables are `Raw_<id>` with their own columns, `event_id`, and `row_dt` (the day the replay
   counts each row on) as the day column. Tables a study lacks are simply absent.
 - Snapshots are the days of the study's history.
+- Site risk flags: when the opened study can say how it stood on a date (`opened.at(date)`), each
+  history entry without a problem is a monthly review, and its `reporting` / `Results` table gives
+  each site a flag from that day: its worst absolute `Flag` over the site metrics (not the risk
+  score, `srs`), at most 2, as `green`, `amber` or `red`; `null` when the site has no result. They
+  go in each site's optional `flags` list (`[{ day, flag }]`, rising days). The classic city
+  paints the roof in that color on the day shown, light gray before the first one, and says the
+  flag in words on the site's key and the status line. The datasim adapter gives no flags.
 
 The comments in `adapter/studybuilder.js` give every rule.
 

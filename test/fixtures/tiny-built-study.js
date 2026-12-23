@@ -25,6 +25,15 @@
  * `tinyBuiltStudy({ dataManagement: true })` adds made-up `DATAENT`, `QUERY`
  * and `DATACHG` tables for P01.
  *
+ * `tinyBuiltStudy({ reviews: true })` adds `at(date)`, as an opened study has it, giving a
+ * made-up `reporting` / `Results` table for the two usable monthly reviews (days 30 and 89).
+ * Hand count of each site's flag, the worst absolute `Flag` over its site rows, leaving out
+ * the risk score (`Analysis_srs0001`, `srs0002`), country and unknown-site rows:
+ *
+ * - day 30: SITE01 amber (flags 0 and -1), SITE02 green (0, 0; its risk score is 2),
+ *   SITE03 no flag (no rows);
+ * - day 89: SITE01 red (-2 and 3, at most 2), SITE02 amber (1), SITE03 green (0; its risk score is 2).
+ *
  * @module test/fixtures/tiny-built-study
  */
 
@@ -122,15 +131,46 @@ const DATA_MANAGEMENT = {
   ]),
 };
 
+const RESULTS_HEAD = '"GroupID","GroupLevel","Numerator","Denominator","Metric","Score","Flag","MetricID","SnapshotDate","StudyID"';
+const result = (id, level, flag, metric, date) => `"${id}","${level}",1,10,0.1,0,${flag},"${metric}",${date},"TINY-01"`;
+
+const RESULTS = {
+  '2030-01-31': csv([
+    RESULTS_HEAD,
+    result('SITE01', 'Site', 0, 'Analysis_kri0001', '2030-01-31'),
+    result('SITE01', 'Site', -1, 'Analysis_kri0002', '2030-01-31'),
+    result('SITE02', 'Site', 0, 'Analysis_kri0001', '2030-01-31'),
+    result('SITE02', 'Site', 0, 'Analysis_kri0002', '2030-01-31'),
+    result('SITE02', 'Site', 2, 'Analysis_srs0001', '2030-01-31'),
+    result('Nowhere', 'Country', 2, 'Analysis_kri0001', '2030-01-31'),
+    result('SITE99', 'Site', 2, 'Analysis_kri0001', '2030-01-31'),
+  ]),
+  '2030-03-31': csv([
+    RESULTS_HEAD,
+    result('SITE01', 'Site', -2, 'Analysis_kri0001', '2030-03-31'),
+    result('SITE01', 'Site', 3, 'Analysis_kri0002', '2030-03-31'),
+    result('SITE02', 'Site', 1, 'Analysis_kri0001', '2030-03-31'),
+    result('SITE03', 'Site', 0, 'Analysis_kri0001', '2030-03-31'),
+    result('SITE03', 'Site', 2, 'srs0002', '2030-03-31'),
+  ]),
+};
+
 /**
  * A fresh copy of the made-up opened study.
  *
- * @param {{dataManagement?: boolean}} [options]
+ * @param {{dataManagement?: boolean, reviews?: boolean}} [options]
  * @returns {object}
  */
 export function tinyBuiltStudy(options = {}) {
   const raw = { ...RAW, ...(options.dataManagement ? DATA_MANAGEMENT : {}) };
+  const at = options.reviews
+    ? (date) =>
+        Object.hasOwn(RESULTS, date)
+          ? { table: (layer, id) => (layer === 'reporting' && id === 'Results' ? { text: RESULTS[date] } : null) }
+          : null
+    : undefined;
   return {
+    ...(at ? { at } : {}),
     id: 'TINY-01',
     args: { seed: 7 },
     snapshotDate: '2030-03-31',
