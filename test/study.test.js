@@ -10,6 +10,8 @@ import {
   participantById,
   siteById,
   OUTCOMES,
+  SITE_FLAGS,
+  siteFlagAt,
 } from '../core/study.js';
 import { tinyStudy, EVENT_DATE_COLUMNS } from './fixtures/tiny-study.js';
 
@@ -175,4 +177,49 @@ test('validateStudy accepts optional departments', () => {
     ];
   });
   assert.deepEqual(problems, []);
+});
+
+test('site flags are optional: a study with and without them is valid', () => {
+  assert.deepEqual(SITE_FLAGS, ['green', 'amber', 'red']);
+  assert.deepEqual(problemsAfter(() => {}), []);
+  assert.deepEqual(
+    problemsAfter((s) => {
+      s.sites[0].flags = [];
+      s.sites[1].flags = [{ day: 0, flag: 'green' }, { day: 30, flag: 'red' }, { day: 120, flag: null }];
+    }),
+    [],
+  );
+});
+
+test('malformed site flags are named by path', () => {
+  const cases = [
+    ['not an array', (s) => (s.sites[0].flags = 'red'), /sites\[0\]\.flags: must be an array/],
+    ['not an object', (s) => (s.sites[0].flags = ['red']), /sites\[0\]\.flags\[0\]: must be an object/],
+    ['day beyond the study', (s) => (s.sites[1].flags = [{ day: 121, flag: 'green' }]), /sites\[1\]\.flags\[0\]\.day/],
+    ['day not a whole number', (s) => (s.sites[1].flags = [{ day: 1.5, flag: 'green' }]), /flags\[0\]\.day/],
+    ['days out of order', (s) => (s.sites[1].flags = [{ day: 30, flag: 'green' }, { day: 30, flag: 'red' }]), /sites\[1\]\.flags\[1\]\.day: must be later/],
+    ['unknown flag', (s) => (s.sites[2].flags = [{ day: 3, flag: 'purple' }]), /sites\[2\]\.flags\[0\]\.flag: must be one of/],
+    ['flag missing', (s) => (s.sites[2].flags = [{ day: 3 }]), /flags\[0\]\.flag/],
+  ];
+  for (const [name, change, pattern] of cases) {
+    const problems = problemsAfter(change);
+    assert.ok(problems.some((p) => pattern.test(p)), `${name}: expected ${pattern}, got ${problems.join(' | ')}`);
+  }
+});
+
+test('siteFlagAt: no flag before the first entry, each entry holds until the next, and the past stays', () => {
+  const site = { flags: [{ day: 10, flag: 'green' }, { day: 40, flag: 'red' }, { day: 70, flag: null }, { day: 90, flag: 'amber' }] };
+  const at = (d) => siteFlagAt(site, d);
+  assert.deepEqual([0, 9].map(at), [null, null]);
+  assert.deepEqual([10, 39].map(at), ['green', 'green']);
+  assert.deepEqual([40, 69].map(at), ['red', 'red']);
+  assert.deepEqual([70, 89].map(at), [null, null]); // a review with no result
+  assert.equal(at(90), 'amber');
+  assert.equal(at(500), 'amber');
+  // going back in time shows the earlier flag
+  assert.deepEqual([95, 50, 15, 5].map(at), ['amber', 'red', 'green', null]);
+  // a site with no flags, or flags that are not a list, has none
+  assert.equal(siteFlagAt({}, 50), null);
+  assert.equal(siteFlagAt({ flags: 'red' }, 50), null);
+  assert.equal(siteFlagAt(null, 50), null);
 });

@@ -9,9 +9,12 @@
  * 960 x 600 stage; buildings light from the replay's phase; site height comes
  * from the replay's enrollment; the head-office building is labelled
  * "Headquarters"; departments get ids for `select`; vans leave the sites that
- * have events on the days passed.
+ * have events on the days passed; a site's roof color is its risk flag on the
+ * day (`study.sites[].flags`).
  * PROVENANCE.md lists the lines ported and every change.
  */
+
+import { siteFlagAt } from '../../core/study.js';
 
 /**
  * The city is a square grid of this many tiles a side.
@@ -66,6 +69,9 @@ export const CITY_COLORS = Object.freeze({
   lotEdge: '#6e5a38',
   site: '#e6dfcb',
   siteRoof: '#cfcfcf',
+  roofGreen: '#4fae49',
+  roofAmber: '#e0a526',
+  roofRed: '#d2443a',
   cross: '#ffffff',
   van: '#ffffff',
   mast: '#222222',
@@ -83,6 +89,17 @@ export const CITY_COLORS = Object.freeze({
   labelPickedText: '#15171a',
   bannerBg: 'rgba(0,0,0,.55)',
   bannerText: '#ffe36b',
+});
+
+/**
+ * A site roof's color by risk flag, as Sim Study's `ROOF`. A site with no flag
+ * on the day has the neutral `siteRoof`.
+ * @type {Readonly<Record<'green'|'amber'|'red', string>>}
+ */
+export const ROOF_COLORS = Object.freeze({
+  green: CITY_COLORS.roofGreen,
+  amber: CITY_COLORS.roofAmber,
+  red: CITY_COLORS.roofRed,
 });
 
 /** True for a tile in the campus plaza (the middle 6 x 6). */
@@ -379,6 +396,7 @@ export function cityScene({ study, state, layout, proj, campus, perFloor, facts:
     const open = state.openSites.has(s.id);
     const mode = open ? 'open' : state.day < s.openDay ? 'before' : 'closed';
     const enrolled = state.enrolledBySite.get(s.id) || 0;
+    const flag = siteFlagAt(s, state.day);
     const h = siteHeight(open, enrolled, perFloor);
     const hPx = h * k;
     let label;
@@ -392,6 +410,8 @@ export function cityScene({ study, state, layout, proj, campus, perFloor, facts:
       spot: spot.slice(),
       mode,
       enrolled,
+      flag,
+      roof: flag ? ROOF_COLORS[flag] : CITY_COLORS.siteRoof,
       h,
       hPx,
       label,

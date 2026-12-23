@@ -35,6 +35,8 @@ export {
 } from './palette.js';
 export {
   OUTCOMES,
+  SITE_FLAGS,
+  siteFlagAt,
   validateStudy,
   parseDate,
   dateOf,

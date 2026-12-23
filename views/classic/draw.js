@@ -5,8 +5,9 @@
  * commit 57737d1fef7c0abd0bd9ea64dbc6a543912e8074, file ui.js. Licensed under
  * the Apache License, Version 2.0. Modified for study.machine: the drawing
  * helpers take the context and projection as arguments instead of reading
- * module state; the scene comes from city.js; site roofs stay neutral (no risk
- * flags in the data); no warning or monitor signs; the end-of-study banner
+ * module state; the scene comes from city.js; a site roof shows the site's risk
+ * flag on the day (study.sites[].flags) in Sim Study's colors, and stays neutral
+ * with no flag; no warning or monitor signs; the end-of-study banner
  * shows when the study is closed. PROVENANCE.md lists the lines ported and
  * every change.
  */
@@ -176,7 +177,7 @@ export function paintCity(c, scene, proj, layout, opts = {}) {
           labels.push([P(sx + 0.5, sy + 0.5, TW * 0.1), s.label, CITY_COLORS.labelLot, null]);
           return;
         }
-        const h = box(c, proj, sx + 0.12, sy + 0.12, 0.76, 0.76, s.h, CITY_COLORS.site, CITY_COLORS.siteRoof);
+        const h = box(c, proj, sx + 0.12, sy + 0.12, 0.76, 0.76, s.h, CITY_COLORS.site, s.roof);
         const top = P(sx + 0.5, sy + 0.5, h);
         c.fillStyle = CITY_COLORS.cross;
         c.fillRect(top[0] - TW * 0.09, top[1] - TW * 0.03, TW * 0.18, TW * 0.06);
