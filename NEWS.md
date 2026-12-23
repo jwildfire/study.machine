@@ -1,4 +1,4 @@
-# development version
+# study.machine 0.3.4
 
 - Risk colors are back on site roofs in the classic city. A site's roof is green, amber or red by
   its risk flag on the day shown, as in Sim Study, and light gray (`#cfcfcf`) before its first
@@ -12,7 +12,7 @@
 - The study.builder adapter fills it from the monthly reviews when the opened study has
   `at(date)`: a site's flag is its worst absolute `Flag` over its site metrics (not the risk score),
   at most 2, from the review's day. This is Sim Study's own rule. The datasim adapter has no
-  reviews and gives none.
+  reviews and gives none, so this site's own demo, which plays a sim.data study, keeps gray roofs.
 - The other five views are unchanged.
 
 # study.machine 0.3.3

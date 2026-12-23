@@ -127,7 +127,7 @@ test('mountView refuses an unknown view, a missing element and a bad study', () 
 test('package.json exports point at real files and the views entry has the host API', async () => {
   const root = new URL('../', import.meta.url);
   const pkg = JSON.parse(readFileSync(new URL('package.json', root), 'utf8'));
-  assert.equal(pkg.version, '0.3.3');
+  assert.equal(pkg.version, '0.3.4');
   assert.equal(pkg.private, true);
   for (const target of Object.values(pkg.exports)) assert.ok(existsSync(new URL(target, root)), target);
   const mod = await import(new URL(pkg.exports['./views'], root));
