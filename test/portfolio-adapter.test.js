@@ -225,6 +225,14 @@ test('an index that cannot be read is refused in a plain sentence, before any fi
     await refused((i) => { Object.assign(rawOf(i)[0], bad); }, /^The index's entry for the raw table ".*" is not usable/);
   }
   await refused((i) => { rawOf(i)[0] = null; }, /raw table "null" is not usable/);
+  for (const [columns, message] of [
+    [Array.from({ length: 1001 }, (_, i) => `c${i}`), 'The raw table Raw_AE has 1001 columns, and at most 1000 can be read.'],
+    [['a', ''], 'The index\'s entry for the raw table Raw_AE lists the column "", and a column\'s name must be a text that is not empty.'],
+    [['a', null], /lists the column "null", and/],
+    [['a', ['x'.repeat(200)]], /lists the column "\[\\"x{78}\.\.\.", and/],
+  ]) {
+    await refused((i) => { rawOf(i).find((t) => t.id === 'Raw_AE').columns = columns; }, message);
+  }
   const more = (n, bytes) => (i) => {
     const [first] = rawOf(i);
     for (let k = rawOf(i).length; k < n; k += 1) rawOf(i).push({ ...first, id: `Raw_${k}`, file: `Raw_${k}.csv`, bytes });
@@ -248,8 +256,8 @@ test('a file that is not the one the index lists is refused in a sentence that n
   await refused(`has ${size + 1} bytes, but the index says ${size}`, {}, `${text}\n`);
   await refused('does not match its sha256 in the index', {}, text.replace('Insomnia', 'Insomnib'));
   await refused('has 3 rows, but the index says 4', { rows: 4 });
-  await refused('does not have the columns the index lists', { columns: ['studyid'] });
-  await refused('does not have the columns the index lists', { columns: parseTable(text).columns.reverse() });
+  await refused('could not be read: its columns are not the ones the index lists', { columns: ['studyid'] });
+  await refused('could not be read: its columns are not the ones the index lists', { columns: parseTable(text).columns.reverse() });
   await refused('was not given as text', {}, new Uint8Array(size));
   const cut = text.slice(0, -1);
   await refused('could not be read: it does not end with a whole line', signed(cut), cut);
@@ -284,8 +292,8 @@ test('parseTable refuses anything else', () => {
     ['a,b\n1,2', /whole line/],
     ['a,b\n1,', /whole line/],
     ['a,b\r\n1,2\r\n', /^the header is not plain CSV/],
-    ['a,b\n1,2\n1\n', /^row 2 has 1 values for 2 columns$/],
-    ['a\n1,2\n', /^row 1 has 2 values for 1 columns$/],
+    ['a,b\n1,2\n1\n', /^row 2 does not have one value for each of the 2 columns$/],
+    ['a\n1,2\n', /^row 1 does not have one value for each of the 1 columns$/],
     ['a\nx"y\n', /^row 1 is not plain CSV/],
     ['a\n"x"y\n', /^row 1 is not plain CSV/],
     ['a\n"x\n', /^row 1 is not plain CSV/],
@@ -295,6 +303,16 @@ test('parseTable refuses anything else', () => {
   ]) {
     assert.throws(() => parseTable(text), { message }, JSON.stringify(text));
   }
+});
+
+test('parseTable stops at the first column or value too many', () => {
+  const tooMany = /^(its columns are not the ones the index lists|row 1 does not have one value for each of the 2 columns)$/;
+  // the quote out of place is never reached
+  for (const text of ['a,b,c,x"y\n', 'a,c,x"y\n', 'a,b\n1,2,3,x"y\n']) {
+    assert.throws(() => parseTable(text, ['a', 'b']), { message: tooMany }, text);
+  }
+  assert.throws(() => parseTable('a\nx"y\n', ['a', 'b']), { message: tooMany });
+  assert.deepEqual(parseTable('a,"b"\n1,2\n', ['a', 'b']), { columns: ['a', 'b'], rows: [['1', '2']] });
 });
 
 test('sha256 gives the checksums Node gives', () => {

@@ -56,6 +56,8 @@ const MIB = 1024 * 1024;
 const MAX_TABLES = 500;
 const MAX_TABLE_MIB = 64;
 const MAX_ALL_MIB = 256;
+// and one of our own: a row is made into an object with a property for each column
+const MAX_COLUMNS = 1000;
 
 const FATAL_AE = 'Raw_AE of a death';
 
@@ -114,10 +116,12 @@ function said(value) {
  * with `\n`. Every other value is text as written. Anything else is refused.
  *
  * @param {string} text
+ * @param {string[]} [expected]  The columns the file must have. One that has others is refused
+ *   at the first that differs, before any row is read.
  * @returns {{columns: string[], rows: Array<Array<?string>>}}
  * @throws {Error}  Saying which row of the file is wrong, and how.
  */
-export function parseTable(text) {
+export function parseTable(text, expected) {
   const cell = /(?:"([^"]*(?:""[^"]*)*)"|([^",\r\n]*))([,\n])/y;
   const lines = [];
   let line = [];
@@ -127,11 +131,18 @@ export function parseTable(text) {
     if (m === null) {
       throw new Error(`${lines.length === 0 ? 'the header' : `row ${lines.length}`} is not plain CSV: a quote or a line end is out of place`);
     }
-    line.push(m[1] !== undefined ? m[1].replaceAll('""', '"') : m[2] === '' ? null : m[2]);
-    if (m[3] === ',') continue;
-    if (lines.length > 0 && line.length !== lines[0].length) {
-      throw new Error(`row ${lines.length} has ${line.length} values for ${lines[0].length} columns`);
+    const value = m[1] !== undefined ? m[1].replaceAll('""', '"') : m[2] === '' ? null : m[2];
+    line.push(value);
+    const ends = m[3] === '\n';
+    // checked value by value, so a line that is too long is not read to its end
+    if (lines.length === 0) {
+      if (expected && (value !== expected[line.length - 1] || (ends && line.length < expected.length))) {
+        throw new Error('its columns are not the ones the index lists');
+      }
+    } else if (line.length > lines[0].length || (ends && line.length < lines[0].length)) {
+      throw new Error(`row ${lines.length} does not have one value for each of the ${lines[0].length} columns`);
     }
+    if (!ends) continue;
     lines.push(line);
     line = [];
   }
@@ -228,6 +239,9 @@ function rawTablesOf(index, date) {
     if (!good) {
       throw new Error(`The index's entry for the raw table ${said(id)} is not usable: it needs its own id (letters, digits and _, 64 at most), the file <id>.csv, rows, columns, bytes and sha256.`);
     }
+    if (t.columns.length > MAX_COLUMNS) throw new Error(`The raw table ${id} has ${t.columns.length} columns, and at most ${MAX_COLUMNS} can be read.`);
+    const odd = t.columns.findIndex((c) => typeof c !== 'string' || c === '');
+    if (odd >= 0) throw new Error(`The index's entry for the raw table ${id} lists the column ${said(t.columns[odd])}, and a column's name must be a text that is not empty.`);
     if (t.bytes > MAX_TABLE_MIB * MIB) throw new Error(`The raw table ${id} is over ${MAX_TABLE_MIB} MiB, the most that can be read.`);
     ids.add(id);
     bytes += t.bytes;
@@ -250,12 +264,9 @@ function checkedTable(entry, path, text) {
   if (sha256(bytes) !== entry.sha256) refuse('does not match its sha256 in the index');
   let table;
   try {
-    table = parseTable(text);
+    table = parseTable(text, entry.columns);
   } catch (err) {
     refuse(`could not be read: ${err.message}`);
-  }
-  if (table.columns.length !== entry.columns.length || table.columns.some((c, i) => c !== entry.columns[i])) {
-    refuse('does not have the columns the index lists');
   }
   if (table.rows.length !== entry.rows) refuse(`has ${table.rows.length} rows, but the index says ${entry.rows}`);
   for (const c of ['event_id', 'entered_dt']) {
