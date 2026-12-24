@@ -49,7 +49,7 @@ export const PORTFOLIO_FORMAT = 'study.portfolio/index/1';
 
 const DAY_MS = 86400000;
 const RAW_FOLDER = '1_raw';
-const TABLE_ID_PATTERN = /^[A-Za-z][A-Za-z0-9_]*$/;
+const TABLE_ID_PATTERN = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
 
 // the provisional limits FOLDER_STUDY.md gives a reader, checked before any file is asked for
 const MIB = 1024 * 1024;
@@ -209,7 +209,7 @@ function rawTablesOf(index, date) {
   }
   const asOf = date ?? dates.at(-1);
   const at = dates.indexOf(asOf);
-  if (at < 0) throw new Error(`This study has no snapshot dated ${said(asOf)}. It has ${dates.join(', ')}.`);
+  if (at < 0) throw new Error(`This study has no snapshot dated ${said(asOf)}. Its snapshots run from ${dates[0]} to ${dates.at(-1)}.`);
   const folders = Array.isArray(snapshots[at].folders) ? snapshots[at].folders : [];
   const raw = folders.find((f) => isObject(f) && f.path === RAW_FOLDER);
   if (!raw || !Array.isArray(raw.tables) || raw.tables.length === 0) {
@@ -226,7 +226,7 @@ function rawTablesOf(index, date) {
       isObject(t) && typeof id === 'string' && TABLE_ID_PATTERN.test(id) && !ids.has(id) && t.file === `${id}.csv` &&
       isCount(t.rows) && isCount(t.bytes) && Array.isArray(t.columns) && /^[0-9a-f]{64}$/.test(t.sha256);
     if (!good) {
-      throw new Error(`The index's entry for the raw table ${said(id)} is not usable: it needs its own id, the file <id>.csv, rows, columns, bytes and sha256.`);
+      throw new Error(`The index's entry for the raw table ${said(id)} is not usable: it needs its own id (letters, digits and _, 64 at most), the file <id>.csv, rows, columns, bytes and sha256.`);
     }
     if (t.bytes > MAX_TABLE_MIB * MIB) throw new Error(`The raw table ${id} is over ${MAX_TABLE_MIB} MiB, the most that can be read.`);
     ids.add(id);

@@ -214,12 +214,12 @@ test('an index that cannot be read is refused in a plain sentence, before any fi
   await refused((i) => { delete i.snapshots; }, /must list its snapshots by date/);
   await refused((i) => { i.snapshots.reverse(); }, /oldest first/);
   await refused((i) => { i.snapshots[0].date = '2024-02-30'; }, /must list its snapshots by date/);
-  await refused(() => {}, 'This study has no snapshot dated "2024-03-01". It has 2024-02-15, 2024-03-10.', { date: '2024-03-01' });
+  await refused(() => {}, 'This study has no snapshot dated "2024-03-01". Its snapshots run from 2024-02-15 to 2024-03-10.', { date: '2024-03-01' });
   await refused((i) => { i.snapshots[1].folders[0].path = '3_adam'; }, 'The snapshot of 2024-03-10 has no raw tables (folder 1_raw), and a study is drawn day by day from those.');
   await refused((i) => { i.snapshots[1].folders[0].tables = []; }, /has no raw tables/);
   await refused((i) => { i.snapshots[1].folders[0].tables = rawOf(i).filter((t) => t.id !== 'Raw_SUBJ'); }, /has no table Raw_SUBJ/);
   for (const bad of [
-    { file: '../../Raw_AE.csv' }, { id: '../x', file: '../x.csv' }, { id: 'Raw_LB', file: 'Raw_LB.csv' },
+    { file: '../../Raw_AE.csv' }, { id: '../x', file: '../x.csv' }, { id: 'A'.repeat(65), file: `${'A'.repeat(65)}.csv` }, { id: 'Raw_LB', file: 'Raw_LB.csv' },
     { rows: -1 }, { rows: '3' }, { bytes: 1.5 }, { columns: 'a' }, { sha256: 'abc' },
   ]) {
     await refused((i) => { Object.assign(rawOf(i)[0], bad); }, /^The index's entry for the raw table ".*" is not usable/);
