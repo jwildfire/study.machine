@@ -67,8 +67,8 @@ const MAX_ALL_ROWS = 750000;
 const MAX_TABLE_VALUES = 5000000;
 const MAX_ALL_VALUES = 10000000;
 // Every step up an event id's path is looked for on its own, so the time goes by the square of its parts:
-// one id of 40,000 parts, 0.15 MiB, took 11 seconds. The same study of 1,000 people has 9 at most.
-const MAX_ID_PARTS = 50;
+// one id of 40,000 parts, 0.15 MiB, took 11 seconds. sim.data's have 9 at most in that same study.
+const MAX_ID_PARTS = 16;
 const TOO_DEEP = new RegExp(`^(?:[^/]*/){${MAX_ID_PARTS}}`);
 
 const FATAL_AE = 'Raw_AE of a death';

@@ -319,18 +319,18 @@ test('a file that is not the one the index lists is refused in a sentence that n
   await assert.rejects(readPortfolioStudy(freshIndex(), () => Promise.reject(lost)), lost, 'the caller\'s own error is passed on');
 });
 
-test('an event id of more than 50 parts is refused before its path is walked', async () => {
+test('an event id of more than 16 parts is refused before its path is walked', async () => {
   const table = (id) => ({ Raw_X: `event_id,entered_dt\n${id},2024-01-02\n` });
-  const steps = (n) => `study${'/a:1'.repeat(n)}`;
+  const steps = (n) => `study${'/step:1'.repeat(n)}`;
   // 400,000 parts would take many minutes if they were walked
-  for (const n of [50, 400000]) {
+  for (const n of [16, 400000]) {
     await assert.rejects(readChanged(table(steps(n))), {
       name: 'Error',
-      message: `snapshots/${LAST}/1_raw/Raw_X.csv has the event id "${steps(n).slice(0, 80)}...", and one of more than 50 parts cannot be read.`,
+      message: `snapshots/${LAST}/1_raw/Raw_X.csv has the event id "${steps(n).slice(0, 80)}...", and one of more than 16 parts cannot be read.`,
     });
   }
-  const read50 = await readChanged(table(steps(49)));
-  assert.ok(read50.events.some((e) => e.id === steps(49)), 'one of 50 parts is read');
+  const deepest = await readChanged(table(steps(15)));
+  assert.ok(deepest.events.some((e) => e.id === steps(15)), 'one of 16 parts is read');
 });
 
 test('a study with no usable start date is refused', async () => {
