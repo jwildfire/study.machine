@@ -217,9 +217,13 @@ const study = await readPortfolioStudy(index, async (path, { bytes }) => {
 - It asks only for the tables in the snapshot's `1_raw` folder, all at once. They must be sim.data's,
   with its columns `event_id` and `entered_dt`. A snapshot with no `1_raw` folder is refused: the
   later layers do not say when a site opened, when a person was screened or when a row was entered.
-- Before it asks for any, it refuses a snapshot with more than 500 raw tables, one over 64 MiB or with
-  more than 1,000 columns, or more than 256 MiB in all. It also refuses one that lists `1_raw` twice or
-  a table without those two columns. How many to fetch at a time is the host's to say, in `readTable`.
+- Before it asks for any, it refuses a snapshot with more than 500 raw tables, one over 64 MiB, with
+  more than 1,000 columns or with more than 5,000,000 values (rows times columns), or more than 128 MiB,
+  750,000 rows or 10,000,000 values in all. It also refuses one that lists `1_raw` twice or a table
+  without those two columns. How many to fetch at a time is the host's to say, in `readTable`.
+- How much memory a study takes goes by its rows and values as well as its bytes. In Node, a study of
+  1,000 people over two years (372,000 rows, 3.5 million values) takes about 1 GB at its peak. The most
+  we could make one inside all the limits take is about 3.4 GB.
 - A table id starts with a letter and holds letters, digits and `_`, 64 at most. study.viz's reader
   also takes a dash or a leading digit.
 - `study_id`, `name` and `source.note` may be missing from the index. Of the snapshots it does not

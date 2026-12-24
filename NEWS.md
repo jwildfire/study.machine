@@ -7,6 +7,8 @@
 - It reads one snapshot's raw tables, checks every file against the index (size, sha256, columns and
   rows) and refuses one that differs in a sentence that names it. The folder layout
   (`study.portfolio/index/1`) is provisional, and any other format is refused.
+- It reads at most 5,000,000 values (rows times columns) in a table, and 750,000 rows and 10,000,000
+  values in all.
 - The study shows what the database held on the snapshot's date. Anything not entered by then is left
   out, a death included.
 - The datasim adapter's work moved to `core/datasim.js` so that both can use it. `adapter/datasim.js`

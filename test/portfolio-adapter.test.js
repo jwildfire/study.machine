@@ -242,7 +242,57 @@ test('an index that cannot be read is refused in a plain sentence, before any fi
   };
   await refused(more(501, 1), 'The snapshot of 2024-03-10 lists 501 raw tables, and at most 500 can be read.');
   await refused(more(26, 64 * 1024 ** 2 + 1), 'The raw table Raw_25 is over 64 MiB, the most that can be read.');
-  await refused(more(29, 64 * 1024 ** 2), 'The raw tables of 2024-03-10 are over 256 MiB in all, the most that can be read.');
+  const inAll = (bytes) => (i) => {
+    more(27, 64 * 1024 ** 2)(i);
+    rawOf(i).at(-1).bytes -= rawOf(i).reduce((sum, t) => sum + t.bytes, 0) - bytes;
+  };
+  await refused(inAll(128 * 1024 ** 2 + 1), 'The raw tables of 2024-03-10 are over 128 MiB in all, the most that can be read.');
+  const index = freshIndex();
+  inAll(128 * 1024 ** 2)(index);
+  const asksFor = new Error('a file was asked for');
+  await assert.rejects(readPortfolioStudy(index, () => Promise.reject(asksFor)), asksFor, 'tables at the limit are read');
+});
+
+/** Read an index whose raw tables hold only the rows and columns given here, as [id, rows, how many columns]. */
+function readSized(sizes, readTable) {
+  const index = freshIndex();
+  for (const t of rawOf(index)) t.rows = 0;
+  for (const [id, rows, width] of sizes) {
+    const columns = ['event_id', 'entered_dt', ...Array.from({ length: width - 2 }, (_, i) => `c${i}`)];
+    const entry = rawOf(index).find((t) => t.id === id);
+    if (entry) Object.assign(entry, { rows, columns });
+    else rawOf(index).push({ ...rawOf(index)[0], id, file: `${id}.csv`, rows, columns });
+  }
+  return readPortfolioStudy(index, readTable);
+}
+const neverAsked = () => assert.fail('no file is asked for');
+const asksFor = new Error('a file was asked for');
+const stopWhenAsked = () => Promise.reject(asksFor);
+
+test('a table with more than 5,000,000 values is refused before any file is asked for', async () => {
+  const message = (n) => ({ name: 'Error', message: `The raw table Raw_AE has ${n} values (rows times columns), and at most 5000000 can be read.` });
+  await assert.rejects(readSized([['Raw_AE', 500001, 10]], neverAsked), message(5000010));
+  await assert.rejects(readSized([['Raw_AE', 5001, 1000]], neverAsked), message(5001000));
+  await assert.rejects(readSized([['Raw_AE', 500000, 10]], stopWhenAsked), asksFor, 'one at the limit is read');
+});
+
+test('raw tables with more than 750,000 rows in all are refused before any file is asked for', async () => {
+  // 10,000,000 values as well, so one row more is over both limits, and the rows are named
+  const two = [['Raw_AE', 250000, 20], ['Raw_LB', 500000, 10]];
+  await assert.rejects(readSized([...two, ['Raw_X', 1, 2]], neverAsked), {
+    name: 'Error',
+    message: 'The raw tables of 2024-03-10 have 750001 rows in all, and at most 750000 can be read.',
+  });
+  await assert.rejects(readSized(two, stopWhenAsked), asksFor, 'tables at the limit are read');
+});
+
+test('raw tables with more than 10,000,000 values in all are refused before any file is asked for', async () => {
+  const two = [['Raw_AE', 5000, 1000], ['Raw_LB', 4999, 1000]];
+  await assert.rejects(readSized([...two, ['Raw_X', 501, 2]], neverAsked), {
+    name: 'Error',
+    message: 'The raw tables of 2024-03-10 have 10000002 values (rows times columns) in all, and at most 10000000 can be read.',
+  });
+  await assert.rejects(readSized([...two, ['Raw_X', 500, 2]], stopWhenAsked), asksFor, 'tables at the limit are read');
 });
 
 test('a file that is not the one the index lists is refused in a sentence that names it', async () => {
@@ -259,6 +309,7 @@ test('a file that is not the one the index lists is refused in a sentence that n
   await refused(`has ${size + 1} bytes, but the index says ${size}`, {}, `${text}\n`);
   await refused('does not match its sha256 in the index', {}, text.replace('Insomnia', 'Insomnib'));
   await refused('has 3 rows, but the index says 4', { rows: 4 });
+  await refused('could not be read: it has more than the 2 rows the index lists', { rows: 2 });
   await refused('could not be read: its columns are not the ones the index lists', { columns: ['event_id', 'entered_dt'] });
   await refused('could not be read: its columns are not the ones the index lists', { columns: parseTable(text).columns.reverse() });
   await refused('was not given as text', {}, new Uint8Array(size));
@@ -314,6 +365,16 @@ test('parseTable stops at the first column or value too many', () => {
   }
   assert.throws(() => parseTable('a\nx"y\n', ['a', 'b']), { message: tooMany });
   assert.deepEqual(parseTable('a,"b"\n1,2\n', ['a', 'b']), { columns: ['a', 'b'], rows: [['1', '2']] });
+});
+
+test('parseTable stops at the first row too many', () => {
+  // the quote out of place is never reached
+  for (const text of ['a,b\n1,2\n3,4\n5,x"y\n', 'a,b\n1,2\n3,4\nx"y\n', 'a,b\n1,2\n3,4\n5,6\nx"y\n']) {
+    assert.throws(() => parseTable(text, ['a', 'b'], 2), { message: 'it has more than the 2 rows the index lists' }, text);
+  }
+  assert.throws(() => parseTable('a\n1\n', ['a'], 0), { message: 'it has more than the 0 rows the index lists' });
+  assert.deepEqual(parseTable('a\n1\n', ['a'], 1).rows, [['1']]);
+  assert.deepEqual(parseTable('a\n1\n', ['a'], 2).rows, [['1']], 'too few rows are the caller\'s to refuse');
 });
 
 test('sha256 gives the checksums Node gives', () => {

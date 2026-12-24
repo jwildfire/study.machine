@@ -55,9 +55,17 @@ const TABLE_ID_PATTERN = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
 const MIB = 1024 * 1024;
 const MAX_TABLES = 500;
 const MAX_TABLE_MIB = 64;
-const MAX_ALL_MIB = 256;
-// and one of our own: a row is made into an object with a property for each column
+// and some of our own: a row is made into an object with a property for each column
 const MAX_COLUMNS = 1000;
+// Memory goes by the rows and the values (rows times columns) as well as the bytes: each row becomes an
+// object and an event, each value a string, and an id's path is copied. sim.data's tables take about 14
+// bytes a value and 134 a row, so an honest one reaches 64 MiB at about 4.8 million values, and an honest
+// study 750,000 rows at about 96 MiB. So 128 MiB in all is enough, and tighter than the 256 MiB
+// FOLDER_STUDY.md gives. A study of 1,000 people over two years has 372,000 rows and 3.5 million values.
+const MAX_ALL_MIB = 128;
+const MAX_ALL_ROWS = 750000;
+const MAX_TABLE_VALUES = 5000000;
+const MAX_ALL_VALUES = 10000000;
 
 const FATAL_AE = 'Raw_AE of a death';
 
@@ -118,15 +126,19 @@ function said(value) {
  * @param {string} text
  * @param {string[]} [expected]  The columns the file must have. One that has others is refused
  *   at the first that differs, before any row is read.
+ * @param {number} [expectedRows]  The most rows the file may have, its header not counted (default:
+ *   any number). One that has more is refused where the first row too many starts.
  * @returns {{columns: string[], rows: Array<Array<?string>>}}
  * @throws {Error}  Saying which row of the file is wrong, and how.
  */
-export function parseTable(text, expected) {
+export function parseTable(text, expected, expectedRows = Infinity) {
   const cell = /(?:"([^"]*(?:""[^"]*)*)"|([^",\r\n]*))([,\n])/y;
   const lines = [];
   let line = [];
   if (!text.endsWith('\n')) throw new Error('it does not end with a whole line');
   while (cell.lastIndex < text.length) {
+    // checked before the row is read, so none of it is; lines holds the header too
+    if (line.length === 0 && lines.length > expectedRows) throw new Error(`it has more than the ${expectedRows} rows the index lists`);
     const m = cell.exec(text);
     if (m === null) {
       throw new Error(`${lines.length === 0 ? 'the header' : `row ${lines.length}`} is not plain CSV: a quote or a line end is out of place`);
@@ -232,6 +244,8 @@ function rawTablesOf(index, date) {
   }
   const ids = new Set();
   let bytes = 0;
+  let rows = 0;
+  let values = 0;
   for (const t of raw.tables) {
     const id = isObject(t) ? t.id : t;
     const good =
@@ -247,10 +261,16 @@ function rawTablesOf(index, date) {
       if (!t.columns.includes(c)) throw new Error(`The raw table ${id} has no column ${c}; only raw tables made by sim.data can be drawn.`);
     }
     if (t.bytes > MAX_TABLE_MIB * MIB) throw new Error(`The raw table ${id} is over ${MAX_TABLE_MIB} MiB, the most that can be read.`);
+    const size = t.rows * t.columns.length;
+    if (size > MAX_TABLE_VALUES) throw new Error(`The raw table ${id} has ${size} values (rows times columns), and at most ${MAX_TABLE_VALUES} can be read.`);
     ids.add(id);
     bytes += t.bytes;
+    rows += t.rows;
+    values += size;
   }
   if (bytes > MAX_ALL_MIB * MIB) throw new Error(`The raw tables of ${asOf} are over ${MAX_ALL_MIB} MiB in all, the most that can be read.`);
+  if (rows > MAX_ALL_ROWS) throw new Error(`The raw tables of ${asOf} have ${rows} rows in all, and at most ${MAX_ALL_ROWS} can be read.`);
+  if (values > MAX_ALL_VALUES) throw new Error(`The raw tables of ${asOf} have ${values} values (rows times columns) in all, and at most ${MAX_ALL_VALUES} can be read.`);
   for (const id of ['Raw_STUDY', 'Raw_SITE', 'Raw_SUBJ']) {
     if (!ids.has(id)) throw new Error(`The snapshot of ${asOf} has no table ${id}, and the study cannot be drawn without it.`);
   }
@@ -268,7 +288,7 @@ function checkedTable(entry, path, text) {
   if (sha256(bytes) !== entry.sha256) refuse('does not match its sha256 in the index');
   let table;
   try {
-    table = parseTable(text, entry.columns);
+    table = parseTable(text, entry.columns, entry.rows);
   } catch (err) {
     refuse(`could not be read: ${err.message}`);
   }
