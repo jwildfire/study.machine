@@ -68,7 +68,7 @@ const FATAL_AE = 'Raw_AE of a death';
  */
 const EVENT_TABLES = new Map([
   ['Raw_STUDY', { workflow: 'study' }],
-  ['Raw_SITE', { date: 'site_active_dt', workflow: 'site' }],
+  ['Raw_SITE', { workflow: 'site' }],
   ['Raw_SUBJ', { workflow: 'participant' }],
   ['Raw_IE', {}],
   ['Raw_Baseline', { date: 'scan_dt' }],
