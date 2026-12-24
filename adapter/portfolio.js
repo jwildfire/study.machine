@@ -55,9 +55,10 @@ const FATAL_AE = 'Raw_AE of a death';
 
 /**
  * The tables whose events carry a date of their own or a workflow other than
- * `raw_<table>`. An event with rows in several tables is read from the first, and
- * the events are listed in this order, so parents come before their children. For
- * that the adverse event a death writes, sim.data's fatal one, has its own place.
+ * `raw_<table>`. An event with rows in several tables is read from the first: a
+ * visit's vital signs and response have the visit's own id. The events are listed
+ * in this order, so parents come before their children. For that the adverse event
+ * a death writes, sim.data's fatal one, has its own place.
  */
 const EVENT_TABLES = new Map([
   ['Raw_STUDY', { workflow: 'study' }],
@@ -68,8 +69,6 @@ const EVENT_TABLES = new Map([
   ['Raw_ENROLL', { date: 'enroll_dt', workflow: 'enrollment' }],
   ['Raw_Randomization', { date: 'rgmn_dt' }],
   ['Raw_VISIT', { date: 'visit_dt', workflow: 'visit' }],
-  ['Raw_VS', { date: 'vs_dt', workflow: 'visit' }],
-  ['Raw_OverallResponse', { date: 'rs_dt', workflow: 'visit' }],
   ['Raw_LB', { date: 'lb_dt' }],
   ['Raw_PK', { date: 'pkdat' }],
   ['Raw_EG', { date: 'eg_dt' }],
