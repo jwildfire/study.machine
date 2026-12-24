@@ -51,10 +51,13 @@ const DAY_MS = 86400000;
 const RAW_FOLDER = '1_raw';
 const TABLE_ID_PATTERN = /^[A-Za-z][A-Za-z0-9_]*$/;
 
+const FATAL_AE = 'Raw_AE of a death';
+
 /**
  * The tables whose events carry a date of their own or a workflow other than
  * `raw_<table>`. An event with rows in several tables is read from the first, and
- * the events are listed in this order, so parents come before their children.
+ * the events are listed in this order, so parents come before their children. For
+ * that the adverse event a death writes, sim.data's fatal one, has its own place.
  */
 const EVENT_TABLES = new Map([
   ['Raw_STUDY', { workflow: 'study' }],
@@ -79,6 +82,7 @@ const EVENT_TABLES = new Map([
   ['Raw_STUDCOMP', { date: 'study_end_dt', workflow: 'study_end' }],
   ['Raw_Consents', { date: 'cons_dt' }],
   ['Raw_Death', { date: 'death_dt', workflow: 'death' }],
+  [FATAL_AE, { date: 'aest_dt', workflow: 'raw_ae' }],
   ['Raw_DATAENT', { workflow: 'data_entry' }],
   ['Raw_DATACHG', {}],
   ['Raw_QUERY', { workflow: 'data_query' }],
@@ -259,6 +263,9 @@ function pathBefore(id) {
 function eventLogFrom(tables) {
   const byId = new Map(tables.map((t) => [t.id, t.records]));
   const screened = new Map(byId.get('Raw_SUBJ').map((r) => [r.event_id, r.entered_dt]));
+  const isFatal = (r) => /\/death:[^/]*\/[^/]*$/.test(r.event_id);
+  const ae = byId.get('Raw_AE') ?? [];
+  byId.set('Raw_AE', ae.filter((r) => !isFatal(r))).set(FATAL_AE, ae.filter(isFatal));
   const events = new Map();
   const add = (id, day, workflow) => {
     if (events.has(id)) return;
@@ -274,8 +281,7 @@ function eventLogFrom(tables) {
       const parent = pathBefore(id);
       const day = (name === 'Raw_IE' ? screened.get(parent) : r[date]) ?? r.entered_dt;
       if (name === 'Raw_LB' && /\/lab_panel:[^/]*$/.test(parent)) add(parent, day, 'lab_panel');
-      // sim.data's fatal adverse event is written by the death itself
-      add(id, day, name === 'Raw_AE' && /\/death:[^/]*$/.test(parent) ? 'raw_ae' : workflow);
+      add(id, day, workflow);
     }
   }
   return Array.from(events.values());

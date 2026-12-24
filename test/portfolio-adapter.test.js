@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { readPortfolioStudy, parseTable, sha256 } from '../adapter/portfolio.js';
 import { fromDatasimPrebuilt } from '../adapter/datasim.js';
-import { validateStudy } from '../core/study.js';
+import { eventsForParticipant, validateStudy } from '../core/study.js';
 import { VIEW_IDS, mountView } from '../views/index.js';
 import { createFakeDocument } from './helpers/fake-dom.js';
 
@@ -95,14 +95,6 @@ test('the study is the one sim.data\'s event log gives, but for what was not ent
   assert.deepEqual(study.participants, entered.participants);
 });
 
-test('each event comes after its parent in the list', () => {
-  const seen = new Set([null]);
-  for (const e of study.events) {
-    assert.ok(seen.has(e.parent), e.id);
-    seen.add(e.id);
-  }
-});
-
 // Rows made by hand in sim.data's shape, all entered days after they happened: how S0004's study ends in
 // a death, and one row for each other table that the tiny study leaves empty or has not got.
 const ENDING = {
@@ -146,6 +138,19 @@ test('each table gives its events their own day, workflow and parent', async () 
   }
   const { outcome, endDay } = got.participants.find((p) => p.id === 'S0004');
   assert.deepEqual([outcome, endDay], ['died', 64]);
+});
+
+test('each event comes after its parent in the list, a fatal adverse event after its death too', async () => {
+  const ended = await withRows(ENDING);
+  for (const { events } of [study, ended]) {
+    const seen = new Set([null]);
+    for (const e of events) {
+      assert.ok(seen.has(e.parent), e.id);
+      seen.add(e.id);
+    }
+  }
+  const lastDay = eventsForParticipant(ended, 'S0004').filter((e) => e.day === 64);
+  assert.deepEqual(lastDay.map((e) => e.type), ['treatment_end', 'study_end', 'death', 'ae']);
 });
 
 test('a row under a death that is not entered yet gives no death away', async () => {
