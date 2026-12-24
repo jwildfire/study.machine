@@ -1,4 +1,4 @@
-# study.machine 0.4.0 (unreleased)
+# study.machine 0.4.0
 
 - New adapter for studies that study.portfolio keeps as a folder of tables: `readPortfolioStudy(index,
   readTable, options)` in `adapter/portfolio.js`, exported as `./adapter/portfolio`. Give it a study's
