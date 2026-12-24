@@ -225,6 +225,13 @@ test('an index that cannot be read is refused in a plain sentence, before any fi
     await refused((i) => { Object.assign(rawOf(i)[0], bad); }, /^The index's entry for the raw table ".*" is not usable/);
   }
   await refused((i) => { rawOf(i)[0] = null; }, /raw table "null" is not usable/);
+  const more = (n, bytes) => (i) => {
+    const [first] = rawOf(i);
+    for (let k = rawOf(i).length; k < n; k += 1) rawOf(i).push({ ...first, id: `Raw_${k}`, file: `Raw_${k}.csv`, bytes });
+  };
+  await refused(more(501, 1), 'The snapshot of 2024-03-10 lists 501 raw tables, and at most 500 can be read.');
+  await refused(more(26, 64 * 1024 ** 2 + 1), 'The raw table Raw_25 is over 64 MiB, the most that can be read.');
+  await refused(more(29, 64 * 1024 ** 2), 'The raw tables of 2024-03-10 are over 256 MiB in all, the most that can be read.');
 });
 
 test('a file that is not the one the index lists is refused in a sentence that names it', async () => {

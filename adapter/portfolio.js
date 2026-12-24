@@ -51,6 +51,12 @@ const DAY_MS = 86400000;
 const RAW_FOLDER = '1_raw';
 const TABLE_ID_PATTERN = /^[A-Za-z][A-Za-z0-9_]*$/;
 
+// the provisional limits FOLDER_STUDY.md gives a reader, checked before any file is asked for
+const MIB = 1024 * 1024;
+const MAX_TABLES = 500;
+const MAX_TABLE_MIB = 64;
+const MAX_ALL_MIB = 256;
+
 const FATAL_AE = 'Raw_AE of a death';
 
 /**
@@ -209,7 +215,11 @@ function rawTablesOf(index, date) {
   if (!raw || !Array.isArray(raw.tables) || raw.tables.length === 0) {
     throw new Error(`The snapshot of ${asOf} has no raw tables (folder ${RAW_FOLDER}), and a study is drawn day by day from those.`);
   }
+  if (raw.tables.length > MAX_TABLES) {
+    throw new Error(`The snapshot of ${asOf} lists ${raw.tables.length} raw tables, and at most ${MAX_TABLES} can be read.`);
+  }
   const ids = new Set();
+  let bytes = 0;
   for (const t of raw.tables) {
     const id = isObject(t) ? t.id : t;
     const good =
@@ -218,8 +228,11 @@ function rawTablesOf(index, date) {
     if (!good) {
       throw new Error(`The index's entry for the raw table ${said(id)} is not usable: it needs its own id, the file <id>.csv, rows, columns, bytes and sha256.`);
     }
+    if (t.bytes > MAX_TABLE_MIB * MIB) throw new Error(`The raw table ${id} is over ${MAX_TABLE_MIB} MiB, the most that can be read.`);
     ids.add(id);
+    bytes += t.bytes;
   }
+  if (bytes > MAX_ALL_MIB * MIB) throw new Error(`The raw tables of ${asOf} are over ${MAX_ALL_MIB} MiB in all, the most that can be read.`);
   for (const id of ['Raw_STUDY', 'Raw_SITE', 'Raw_SUBJ']) {
     if (!ids.has(id)) throw new Error(`The snapshot of ${asOf} has no table ${id}, and the study cannot be drawn without it.`);
   }

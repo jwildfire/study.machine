@@ -202,6 +202,8 @@ const study = await readPortfolioStudy(index, async (path) => (await get(path)).
 - It asks only for the tables in the snapshot's `1_raw` folder, all at once. They must be sim.data's,
   with its columns `event_id` and `entered_dt`. A snapshot with no `1_raw` folder is refused: the
   later layers do not say when a site opened, when a person was screened or when a row was entered.
+- Before it asks for any, it refuses a snapshot with more than 500 raw tables, one over 64 MiB, or more
+  than 256 MiB in all. How many to fetch at a time is the host's to say, in `readTable`.
 - Each file's size, sha256, columns and rows are checked against the index. A file that differs,
   or an index in another format, is refused in a sentence that says which and why.
 - The folder has no event log, so events are read back from the rows: the type and parent from
