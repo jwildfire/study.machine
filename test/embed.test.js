@@ -135,6 +135,7 @@ test('package.json exports point at real files and the views entry has the host 
   for (const name of ['mountMap', 'mountCity', 'town', 'calendar', 'measure']) assert.ok(name in portfolio, name);
   for (const name of ['listViews', 'findView', 'mountView', 'VIEW_IDS', 'VIEWS']) assert.ok(name in mod, name);
   assert.ok('fromDatasimPrebuilt' in (await import(new URL(pkg.exports['./adapter/datasim'], root))));
+  assert.ok('readPortfolioStudy' in (await import(new URL(pkg.exports['./adapter/portfolio'], root))));
   assert.ok('fromStudyBuilder' in (await import(new URL(pkg.exports['./adapter/studybuilder'], root))));
   assert.ok('completeHandle' in mod);
 });

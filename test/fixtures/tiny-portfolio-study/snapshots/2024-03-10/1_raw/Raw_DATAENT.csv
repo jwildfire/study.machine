@@ -1,0 +1,42 @@
+studyid,data_entry_lag,visit_date,form,subjectname,visnam,event_id,entered_dt
+tiny-study,2,2024-02-13,form8,S0002-XXXX,VISIT 1,study/site:1/participant:2/ae:3/entry:AE,2024-02-15
+tiny-study,13,2024-01-03,form2,S0002-XXXX,Screening,study/site:1/participant:2/visit:1/entry:DM,2024-01-16
+tiny-study,8,2024-01-03,form3,S0002-XXXX,Screening,study/site:1/participant:2/visit:1/entry:IE,2024-01-11
+tiny-study,1,2024-01-03,form5,S0002-XXXX,Screening,study/site:1/participant:2/visit:1/entry:LB,2024-01-04
+tiny-study,1,2024-01-03,form1,S0002-XXXX,Screening,study/site:1/participant:2/visit:1/entry:VISIT,2024-01-04
+tiny-study,7,2024-01-03,form4,S0002-XXXX,Screening,study/site:1/participant:2/visit:1/entry:VS,2024-01-10
+tiny-study,15,2024-01-16,form6,S0002-XXXX,VISIT 1,study/site:1/participant:2/visit:2/entry:EX,2024-01-31
+tiny-study,15,2024-01-16,form5,S0002-XXXX,VISIT 1,study/site:1/participant:2/visit:2/entry:LB,2024-01-31
+tiny-study,15,2024-01-16,form7,S0002-XXXX,VISIT 1,study/site:1/participant:2/visit:2/entry:PK,2024-01-31
+tiny-study,15,2024-01-16,form1,S0002-XXXX,VISIT 1,study/site:1/participant:2/visit:2/entry:VISIT,2024-01-31
+tiny-study,15,2024-01-16,form4,S0002-XXXX,VISIT 1,study/site:1/participant:2/visit:2/entry:VS,2024-01-31
+tiny-study,5,2024-02-15,form6,S0002-XXXX,VISIT 2,study/site:1/participant:2/visit:3/entry:EX,2024-02-20
+tiny-study,13,2024-02-15,form5,S0002-XXXX,VISIT 2,study/site:1/participant:2/visit:3/entry:LB,2024-02-28
+tiny-study,1,2024-02-15,form1,S0002-XXXX,VISIT 2,study/site:1/participant:2/visit:3/entry:VISIT,2024-02-16
+tiny-study,1,2024-02-15,form4,S0002-XXXX,VISIT 2,study/site:1/participant:2/visit:3/entry:VS,2024-02-16
+tiny-study,8,2024-01-13,form2,S0001-XXXX,Screening,study/site:2/participant:1/visit:1/entry:DM,2024-01-21
+tiny-study,8,2024-01-13,form3,S0001-XXXX,Screening,study/site:2/participant:1/visit:1/entry:IE,2024-01-21
+tiny-study,8,2024-01-13,form5,S0001-XXXX,Screening,study/site:2/participant:1/visit:1/entry:LB,2024-01-21
+tiny-study,8,2024-01-13,form1,S0001-XXXX,Screening,study/site:2/participant:1/visit:1/entry:VISIT,2024-01-21
+tiny-study,8,2024-01-13,form4,S0001-XXXX,Screening,study/site:2/participant:1/visit:1/entry:VS,2024-01-21
+tiny-study,3,2024-01-13,form2,S0003-XXXX,Screening,study/site:2/participant:3/visit:1/entry:DM,2024-01-16
+tiny-study,3,2024-01-13,form3,S0003-XXXX,Screening,study/site:2/participant:3/visit:1/entry:IE,2024-01-16
+tiny-study,3,2024-01-13,form5,S0003-XXXX,Screening,study/site:2/participant:3/visit:1/entry:LB,2024-01-16
+tiny-study,3,2024-01-13,form1,S0003-XXXX,Screening,study/site:2/participant:3/visit:1/entry:VISIT,2024-01-16
+tiny-study,3,2024-01-13,form4,S0003-XXXX,Screening,study/site:2/participant:3/visit:1/entry:VS,2024-01-16
+tiny-study,6,2024-01-31,form8,S0004-XXXX,VISIT 1,study/site:2/participant:4/ae:1/entry:AE,2024-02-06
+tiny-study,1,2024-03-03,form8,S0004-XXXX,VISIT 2,study/site:2/participant:4/ae:4/entry:AE,2024-03-04
+tiny-study,6,2024-01-13,form2,S0004-XXXX,Screening,study/site:2/participant:4/visit:1/entry:DM,2024-01-19
+tiny-study,2,2024-01-13,form3,S0004-XXXX,Screening,study/site:2/participant:4/visit:1/entry:IE,2024-01-15
+tiny-study,6,2024-01-13,form5,S0004-XXXX,Screening,study/site:2/participant:4/visit:1/entry:LB,2024-01-19
+tiny-study,2,2024-01-13,form1,S0004-XXXX,Screening,study/site:2/participant:4/visit:1/entry:VISIT,2024-01-15
+tiny-study,4,2024-01-13,form4,S0004-XXXX,Screening,study/site:2/participant:4/visit:1/entry:VS,2024-01-17
+tiny-study,8,2024-01-25,form6,S0004-XXXX,VISIT 1,study/site:2/participant:4/visit:2/entry:EX,2024-02-02
+tiny-study,6,2024-01-25,form5,S0004-XXXX,VISIT 1,study/site:2/participant:4/visit:2/entry:LB,2024-01-31
+tiny-study,5,2024-01-25,form7,S0004-XXXX,VISIT 1,study/site:2/participant:4/visit:2/entry:PK,2024-01-30
+tiny-study,4,2024-01-25,form1,S0004-XXXX,VISIT 1,study/site:2/participant:4/visit:2/entry:VISIT,2024-01-29
+tiny-study,4,2024-01-25,form4,S0004-XXXX,VISIT 1,study/site:2/participant:4/visit:2/entry:VS,2024-01-29
+tiny-study,3,2024-02-24,form6,S0004-XXXX,VISIT 2,study/site:2/participant:4/visit:3/entry:EX,2024-02-27
+tiny-study,9,2024-02-24,form5,S0004-XXXX,VISIT 2,study/site:2/participant:4/visit:3/entry:LB,2024-03-04
+tiny-study,0,2024-02-24,form1,S0004-XXXX,VISIT 2,study/site:2/participant:4/visit:3/entry:VISIT,2024-02-24
+tiny-study,3,2024-02-24,form4,S0004-XXXX,VISIT 2,study/site:2/participant:4/visit:3/entry:VS,2024-02-27

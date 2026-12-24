@@ -11,6 +11,7 @@
     "./portfolio": "./portfolio/index.js",
     "./views": "./views/index.js",
     "./adapter/datasim": "./adapter/datasim.js",
+    "./adapter/portfolio": "./adapter/portfolio.js",
     "./adapter/studybuilder": "./adapter/studybuilder.js"
   },
   "scripts": {

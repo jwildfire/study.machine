@@ -1,0 +1,248 @@
+// The study.portfolio adapter, on a very small simulated study kept as a folder
+// (test/fixtures/tiny-portfolio-study/, whose make.R says where it comes from).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { readPortfolioStudy, parseTable, sha256 } from '../adapter/portfolio.js';
+import { fromDatasimPrebuilt } from '../adapter/datasim.js';
+import { validateStudy } from '../core/study.js';
+import { VIEW_IDS, mountView } from '../views/index.js';
+import { createFakeDocument } from './helpers/fake-dom.js';
+
+const read = (path) => readFileSync(new URL(`./fixtures/tiny-portfolio-study/${path}`, import.meta.url), 'utf8');
+const LAST = '2024-03-10';
+const freshIndex = () => JSON.parse(read('index.json'));
+const rawOf = (index) => index.snapshots.at(-1).folders[0].tables;
+const hashOf = (text) => createHash('sha256').update(text).digest('hex');
+const records = ({ columns, rows }) => rows.map((r) => Object.fromEntries(columns.map((c, i) => [c, r[i]])));
+const study = await readPortfolioStudy(freshIndex(), read);
+
+/** The study with some raw tables' text changed, and the index made to match. */
+function readChanged(changes, options) {
+  const index = freshIndex();
+  for (const entry of rawOf(index)) {
+    if (!(entry.id in changes)) continue;
+    const text = changes[entry.id];
+    const { columns, rows } = parseTable(text);
+    Object.assign(entry, { columns, rows: rows.length, bytes: Buffer.byteLength(text), sha256: hashOf(text) });
+  }
+  return readPortfolioStudy(index, (path) => changes[path.split('/').pop().replace('.csv', '')] ?? read(path), options);
+}
+
+/** The same run as sim.data's event log gives it, as a datasim prebuilt study. */
+function prebuilt(keep = () => true) {
+  return {
+    format: 'datasim-prebuilt/1',
+    params: { start_dt: '2024-01-01', study_id: 'tiny-study' },
+    as_of: LAST,
+    tables: rawOf(freshIndex()).map((t) => ({ id: t.id, records: records(parseTable(read(`snapshots/${LAST}/1_raw/${t.file}`))) })),
+    event_log: { records: records(parseTable(read('events.csv'))).filter(keep) },
+  };
+}
+const byId = (events) => [...events].sort((a, b) => (a.id < b.id ? -1 : 1));
+
+test('the last snapshot is read into a valid study, from its raw tables only', async () => {
+  const asked = [];
+  const again = await readPortfolioStudy(freshIndex(), async (path) => {
+    asked.push(path);
+    return read(path);
+  });
+  assert.deepEqual(asked, rawOf(freshIndex()).map((t) => `snapshots/${LAST}/1_raw/${t.file}`));
+  assert.deepEqual(again, study, 'the same files give the same study');
+  assert.deepEqual(validateStudy(study), []);
+  const { title, seed, startDate, endDay, source, sourceInfo } = study.meta;
+  assert.deepEqual({ title, seed, startDate, endDay }, { title: 'Tiny study', seed: 0, startDate: '2024-01-01', endDay: 69 });
+  assert.match(source, /^study\.portfolio study tiny-study, snapshot of 2024-03-10\. Simulated with sim\.data/);
+  assert.equal(sourceInfo.name, 'study.portfolio');
+  assert.equal(sourceInfo.seed, null);
+  assert.equal(sourceInfo.droppedRowsTotal + sourceInfo.droppedEventsTotal, 0);
+  assert.deepEqual(study.snapshots, [45, 69]);
+  assert.deepEqual(study.sites.map((s) => [s.id, s.openDay]), [['0X001', 2], ['0X002', 12]]);
+  assert.deepEqual(study.participants.map((p) => [p.id, p.site, p.outcome, p.arm]), [
+    ['S0001', '0X002', 'withdrew', 'Blinded'],
+    ['S0002', '0X001', 'ongoing', 'Blinded'],
+    ['S0003', '0X002', 'screen-failed', null],
+    ['S0004', '0X002', 'ongoing', 'Blinded'],
+  ]);
+  assert.equal(Object.keys(study.tables).length, 25);
+});
+
+test('options pick an earlier snapshot and the title', async () => {
+  const early = await readPortfolioStudy(freshIndex(), read, { date: '2024-02-15', title: 'Early' });
+  assert.deepEqual(validateStudy(early), []);
+  assert.equal(early.meta.title, 'Early');
+  assert.equal(early.meta.endDay, 45);
+  assert.deepEqual(early.snapshots, [45]);
+});
+
+test('the study is the one sim.data\'s event log gives, but for what was not entered yet', () => {
+  const logged = fromDatasimPrebuilt(prebuilt());
+  assert.deepEqual(study.sites, logged.sites);
+  assert.deepEqual(study.tables, logged.tables);
+  const mine = new Set(study.events.map((e) => e.id));
+  assert.deepEqual(byId(study.events), byId(logged.events.filter((e) => mine.has(e.id))));
+  const written = new Set(Object.values(study.tables).flatMap((t) => t.rows.map((r) => r[t.columns.indexOf('event_id')])));
+  const missing = logged.events.filter((e) => !mine.has(e.id));
+  assert.ok(missing.length > 0 && missing.every((e) => !written.has(e.id)), 'an event left out wrote no row');
+  // S0002 died on 2024-03-06, and no row says so by 2024-03-10
+  assert.deepEqual(missing.filter((e) => e.type === 'death').map((e) => e.participant), ['S0002']);
+  assert.deepEqual(
+    logged.participants.map((p) => (p.id === 'S0002' ? { ...p, outcome: 'ongoing', endDay: null } : p)),
+    study.participants,
+  );
+  const entered = fromDatasimPrebuilt(prebuilt((e) => mine.has(e.event_id)));
+  assert.deepEqual(study.participants, entered.participants);
+});
+
+test('each event comes after its parent in the list', () => {
+  const seen = new Set([null]);
+  for (const e of study.events) {
+    assert.ok(seen.has(e.parent), e.id);
+    seen.add(e.id);
+  }
+});
+
+test('a row under a death that is not entered yet gives no death away', async () => {
+  const text = read(`snapshots/${LAST}/1_raw/Raw_AE.csv`);
+  const id = 'study/site:1/participant:2/study_end:1/death:1/ae:fatal';
+  const changed = await readChanged({ Raw_AE: text.replace('study/site:1/participant:2/ae:3', id) });
+  assert.deepEqual(validateStudy(changed), []);
+  assert.equal(changed.participants.find((p) => p.id === 'S0002').outcome, 'ongoing');
+  assert.equal(changed.events.some((e) => e.type === 'death'), false);
+  const ae = changed.events.find((e) => e.id === id);
+  assert.deepEqual([ae.workflow, ae.parent], ['raw_ae', 'study/site:1/participant:2']);
+});
+
+for (const id of VIEW_IDS) {
+  test(`the ${id} view draws the study on every day`, () => {
+    const doc = createFakeDocument();
+    const make = doc.createElement.bind(doc);
+    const gradient = { addColorStop() {} };
+    const base = { measureText: (t) => ({ width: String(t).length * 8 }), createLinearGradient: () => gradient, createRadialGradient: () => gradient };
+    doc.createElement = (tag) => {
+      const el = make(tag);
+      if (tag === 'canvas') el.getContext = () => new Proxy({ ...base }, { get: (t, p) => (p in t ? t[p] : () => {}) });
+      return el;
+    };
+    doc.defaultView = { devicePixelRatio: 1, performance: { now: () => 0 }, requestAnimationFrame: () => 1, cancelAnimationFrame: () => {} };
+    const el = doc.createElement('div');
+    const handle = mountView(el, study, { view: id, reducedMotion: true });
+    for (let day = 0; day <= study.meta.endDay; day += 1) handle.setDay(day);
+    handle.follow('S0002');
+    handle.destroy();
+    assert.equal(el.childNodes.length, 0);
+  });
+}
+
+test('fields the adapter does not know are passed over, and text stays text', async () => {
+  const index = freshIndex();
+  index.extra = 1;
+  index.name = '<img src=x>';
+  index.snapshots[1].extra = {};
+  index.snapshots[1].folders.unshift({ path: '9_new', tables: 'none' });
+  index.snapshots[1].folders[1].extra = null;
+  rawOf({ snapshots: [{ folders: [index.snapshots[1].folders[1]] }] })[0].extra = [];
+  const got = await readPortfolioStudy(index, read);
+  assert.equal(got.meta.title, '<img src=x>');
+  assert.deepEqual(got.events, study.events);
+  const site = read(`snapshots/${LAST}/1_raw/Raw_SITE.csv`);
+  const odd = await readChanged({ Raw_SITE: site.replace('pi_first_name', '__proto__').replace('Joanne', '"<b>""J"", é</b>"') });
+  const { columns, rows } = odd.tables.Raw_SITE;
+  assert.equal(rows[0][columns.indexOf('__proto__')], '<b>"J", é</b>');
+});
+
+test('an index that cannot be read is refused in a plain sentence, before any file is asked for', async () => {
+  const refused = async (change, message, options) => {
+    const index = freshIndex();
+    const never = () => assert.fail('no file is asked for');
+    await assert.rejects(readPortfolioStudy(change(index) ?? index, never, options), { name: 'Error', message });
+  };
+  await refused((i) => { i.format = 'study.portfolio/index/2'; }, 'This study\'s index has the format "study.portfolio/index/2"; only study.portfolio/index/1 can be read.');
+  await refused((i) => { i.format = 'x'.repeat(200); }, new RegExp(`"x{80}\\.\\.\\."`));
+  await refused(() => [], /has the format "\[\]"/);
+  await refused((i) => { delete i.snapshots; }, /must list its snapshots by date/);
+  await refused((i) => { i.snapshots.reverse(); }, /oldest first/);
+  await refused((i) => { i.snapshots[0].date = '2024-02-30'; }, /must list its snapshots by date/);
+  await refused(() => {}, 'This study has no snapshot dated "2024-03-01". It has 2024-02-15, 2024-03-10.', { date: '2024-03-01' });
+  await refused((i) => { i.snapshots[1].folders[0].path = '3_adam'; }, 'The snapshot of 2024-03-10 has no raw tables (folder 1_raw), and a study is drawn day by day from those.');
+  await refused((i) => { i.snapshots[1].folders[0].tables = []; }, /has no raw tables/);
+  await refused((i) => { i.snapshots[1].folders[0].tables = rawOf(i).filter((t) => t.id !== 'Raw_SUBJ'); }, /has no table Raw_SUBJ/);
+  for (const bad of [
+    { file: '../../Raw_AE.csv' }, { id: '../x', file: '../x.csv' }, { id: 'Raw_LB', file: 'Raw_LB.csv' },
+    { rows: -1 }, { rows: '3' }, { bytes: 1.5 }, { columns: 'a' }, { sha256: 'abc' },
+  ]) {
+    await refused((i) => { Object.assign(rawOf(i)[0], bad); }, /^The index's entry for the raw table ".*" is not usable/);
+  }
+  await refused((i) => { rawOf(i)[0] = null; }, /raw table "null" is not usable/);
+});
+
+test('a file that is not the one the index lists is refused in a sentence that names it', async () => {
+  const path = `snapshots/${LAST}/1_raw/Raw_AE.csv`;
+  const text = read(path);
+  const refused = (message, change, given = text) => {
+    const index = freshIndex();
+    const entry = rawOf(index).find((t) => t.id === 'Raw_AE');
+    Object.assign(entry, change);
+    return assert.rejects(readPortfolioStudy(index, (p) => (p === path ? given : read(p))), { name: 'Error', message: `${path} ${message}.` });
+  };
+  const signed = (given) => ({ bytes: Buffer.byteLength(given), sha256: hashOf(given) });
+  const size = Buffer.byteLength(text);
+  await refused(`has ${size + 1} bytes, but the index says ${size}`, {}, `${text}\n`);
+  await refused('does not match its sha256 in the index', {}, text.replace('Insomnia', 'Insomnib'));
+  await refused('has 3 rows, but the index says 4', { rows: 4 });
+  await refused('does not have the columns the index lists', { columns: ['studyid'] });
+  await refused('does not have the columns the index lists', { columns: parseTable(text).columns.reverse() });
+  await refused('was not given as text', {}, new Uint8Array(size));
+  const cut = text.slice(0, -1);
+  await refused('could not be read: it does not end with a whole line', signed(cut), cut);
+  const noDay = text.replace('entered_dt', 'entry_day');
+  await refused('has no column entered_dt; only raw tables made by sim.data can be drawn', { ...signed(noDay), columns: parseTable(noDay).columns }, noDay);
+  const lost = new Error('the server answered 404');
+  await assert.rejects(readPortfolioStudy(freshIndex(), () => Promise.reject(lost)), lost, 'the caller\'s own error is passed on');
+});
+
+test('a study with no usable start date is refused', async () => {
+  const text = read(`snapshots/${LAST}/1_raw/Raw_STUDY.csv`);
+  const header = text.slice(0, text.indexOf('\n') + 1);
+  for (const changed of [header, text.replace('study,2024-01-01\n', 'study,\n'), text.replace('study,2024-01-01\n', 'study,2025-01-01\n')]) {
+    assert.notEqual(changed, text);
+    await assert.rejects(readChanged({ Raw_STUDY: changed }), /has no start date: the first row of Raw_STUDY/);
+  }
+});
+
+test('parseTable reads what study.portfolio writes', () => {
+  assert.deepEqual(parseTable('a,"b ""x"", y",c\n1,,""\n"l1\nl2, ""q""\r",é✓,NA\n'), {
+    columns: ['a', 'b "x", y', 'c'],
+    rows: [['1', null, ''], ['l1\nl2, "q"\r', 'é✓', 'NA']],
+  });
+  assert.deepEqual(parseTable('a\n\n""\n'), { columns: ['a'], rows: [[null], ['']] });
+  assert.deepEqual(parseTable('a,b\n'), { columns: ['a', 'b'], rows: [] });
+});
+
+test('parseTable refuses anything else', () => {
+  for (const [text, message] of [
+    ['', /whole line/],
+    ['a,b', /whole line/],
+    ['a,b\n1,2', /whole line/],
+    ['a,b\n1,', /whole line/],
+    ['a,b\r\n1,2\r\n', /^the header is not plain CSV/],
+    ['a,b\n1,2\n1\n', /^row 2 has 1 values for 2 columns$/],
+    ['a\n1,2\n', /^row 1 has 2 values for 1 columns$/],
+    ['a\nx"y\n', /^row 1 is not plain CSV/],
+    ['a\n"x"y\n', /^row 1 is not plain CSV/],
+    ['a\n"x\n', /^row 1 is not plain CSV/],
+    ['a,a\n', /same name/],
+    ['a,\n', /has no name/],
+    ['a,""\n', /has no name/],
+  ]) {
+    assert.throws(() => parseTable(text), { message }, JSON.stringify(text));
+  }
+});
+
+test('sha256 gives the checksums Node gives', () => {
+  for (const n of [0, 1, 3, 55, 56, 57, 63, 64, 65, 119, 120, 1000, 100003]) {
+    const bytes = Uint8Array.from({ length: n }, (_, i) => (i * 31 + n) & 255);
+    assert.equal(sha256(bytes), createHash('sha256').update(bytes).digest('hex'), `${n} bytes`);
+  }
+});

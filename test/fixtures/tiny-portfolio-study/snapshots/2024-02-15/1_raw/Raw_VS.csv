@@ -1,0 +1,7 @@
+project,vs_dt,vsperf_std,weight,height,sysbp,diabp,pulse,temp,resp,bsaentry,subjid,foldername,event_id,entered_dt
+tiny-study,2024-01-03,Y,64.5,184.7,128,83,87,36.9,16,1.82,S0002,Screening,study/site:1/participant:2/visit:1,2024-01-10
+tiny-study,2024-01-16,N,,,,,,,,,S0002,VISIT 1,study/site:1/participant:2/visit:2,2024-01-31
+tiny-study,2024-01-13,Y,78.6,164.1,158,74,73,36.9,14,1.89,S0001,Screening,study/site:2/participant:1/visit:1,2024-01-21
+tiny-study,2024-01-13,Y,75.9,182.9,117,97,78,36.5,13,1.96,S0003,Screening,study/site:2/participant:3/visit:1,2024-01-16
+tiny-study,2024-01-13,Y,56.9,181.1,108,78,77,37.5,13,1.69,S0004,Screening,study/site:2/participant:4/visit:1,2024-01-17
+tiny-study,2024-01-25,Y,56.6,181.1,123,91,75,37.3,14,1.69,S0004,VISIT 1,study/site:2/participant:4/visit:2,2024-01-29

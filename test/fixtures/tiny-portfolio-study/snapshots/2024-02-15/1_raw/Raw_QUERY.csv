@@ -1,0 +1,9 @@
+studyid,querystatus,queryage,created,subjectname,visnam,event_id,entered_dt
+tiny-study,Closed,16,2024-01-25,S0002-XXXX,Screening,study/site:1/participant:2/visit:1/entry:IE/query:1,2024-01-25
+tiny-study,Closed,22,2024-01-11,S0002-XXXX,Screening,study/site:1/participant:2/visit:1/entry:LB/query:1,2024-01-11
+tiny-study,Closed,6,2024-01-16,S0002-XXXX,Screening,study/site:1/participant:2/visit:1/entry:VS/query:1,2024-01-16
+tiny-study,Open,2,2024-02-13,S0002-XXXX,VISIT 1,study/site:1/participant:2/visit:2/entry:LB/query:1,2024-02-13
+tiny-study,Answered,7,2024-02-08,S0002-XXXX,VISIT 1,study/site:1/participant:2/visit:2/entry:VS/query:1,2024-02-08
+tiny-study,Open,11,2024-02-04,S0001-XXXX,Screening,study/site:2/participant:1/visit:1/entry:DM/query:1,2024-02-04
+tiny-study,Answered,11,2024-02-04,S0001-XXXX,Screening,study/site:2/participant:1/visit:1/entry:LB/query:1,2024-02-04
+tiny-study,Open,11,2024-02-04,S0001-XXXX,Screening,study/site:2/participant:1/visit:1/entry:VS/query:1,2024-02-04
