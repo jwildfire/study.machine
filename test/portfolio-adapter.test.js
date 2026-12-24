@@ -229,6 +229,8 @@ test('an index that cannot be read is refused in a plain sentence, before any fi
     [Array.from({ length: 1001 }, (_, i) => `c${i}`), 'The raw table Raw_AE has 1001 columns, and at most 1000 can be read.'],
     [['a', ''], 'The index\'s entry for the raw table Raw_AE lists the column "", and a column\'s name must be a text that is not empty.'],
     [['a', null], /lists the column "null", and/],
+    [['studyid', 'entered_dt'], 'The raw table Raw_AE has no column event_id; only raw tables made by sim.data can be drawn.'],
+    [['studyid', 'event_id'], 'The raw table Raw_AE has no column entered_dt; only raw tables made by sim.data can be drawn.'],
     [['a', ['x'.repeat(200)]], /lists the column "\[\\"x{78}\.\.\.", and/],
   ]) {
     await refused((i) => { rawOf(i).find((t) => t.id === 'Raw_AE').columns = columns; }, message);
@@ -256,13 +258,11 @@ test('a file that is not the one the index lists is refused in a sentence that n
   await refused(`has ${size + 1} bytes, but the index says ${size}`, {}, `${text}\n`);
   await refused('does not match its sha256 in the index', {}, text.replace('Insomnia', 'Insomnib'));
   await refused('has 3 rows, but the index says 4', { rows: 4 });
-  await refused('could not be read: its columns are not the ones the index lists', { columns: ['studyid'] });
+  await refused('could not be read: its columns are not the ones the index lists', { columns: ['event_id', 'entered_dt'] });
   await refused('could not be read: its columns are not the ones the index lists', { columns: parseTable(text).columns.reverse() });
   await refused('was not given as text', {}, new Uint8Array(size));
   const cut = text.slice(0, -1);
   await refused('could not be read: it does not end with a whole line', signed(cut), cut);
-  const noDay = text.replace('entered_dt', 'entry_day');
-  await refused('has no column entered_dt; only raw tables made by sim.data can be drawn', { ...signed(noDay), columns: parseTable(noDay).columns }, noDay);
   const lost = new Error('the server answered 404');
   await assert.rejects(readPortfolioStudy(freshIndex(), () => Promise.reject(lost)), lost, 'the caller\'s own error is passed on');
 });

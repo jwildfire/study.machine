@@ -242,6 +242,9 @@ function rawTablesOf(index, date) {
     if (t.columns.length > MAX_COLUMNS) throw new Error(`The raw table ${id} has ${t.columns.length} columns, and at most ${MAX_COLUMNS} can be read.`);
     const odd = t.columns.findIndex((c) => typeof c !== 'string' || c === '');
     if (odd >= 0) throw new Error(`The index's entry for the raw table ${id} lists the column ${said(t.columns[odd])}, and a column's name must be a text that is not empty.`);
+    for (const c of ['event_id', 'entered_dt']) {
+      if (!t.columns.includes(c)) throw new Error(`The raw table ${id} has no column ${c}; only raw tables made by sim.data can be drawn.`);
+    }
     if (t.bytes > MAX_TABLE_MIB * MIB) throw new Error(`The raw table ${id} is over ${MAX_TABLE_MIB} MiB, the most that can be read.`);
     ids.add(id);
     bytes += t.bytes;
@@ -269,9 +272,6 @@ function checkedTable(entry, path, text) {
     refuse(`could not be read: ${err.message}`);
   }
   if (table.rows.length !== entry.rows) refuse(`has ${table.rows.length} rows, but the index says ${entry.rows}`);
-  for (const c of ['event_id', 'entered_dt']) {
-    if (!table.columns.includes(c)) refuse(`has no column ${c}; only raw tables made by sim.data can be drawn`);
-  }
   // fromEntries makes a plain property of any name, __proto__ too
   return { id: entry.id, records: table.rows.map((r) => Object.fromEntries(table.columns.map((c, i) => [c, r[i]]))) };
 }
