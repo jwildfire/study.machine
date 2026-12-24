@@ -27,6 +27,7 @@ It draws a zoomable atlas with heat layers and a city built on Classic. The site
 | `core/palette.js` | Shared colors for participant statuses, raw tables and event lanes. |
 | `core/dom.js` | A small DOM helper that sets text as text and refuses HTML strings and inline handlers. |
 | `core/emitter.js` | A tiny event emitter. |
+| `core/datasim.js` | The work behind `adapter/datasim.js`. |
 | `core/follow-panel.js`, `core/follow-panel.css` | A panel that follows one participant: facts, timeline, selected event with its rows, and a row tally. |
 | `core/index.js` | The public API in one import. |
 | `views/classic/` | The classic city view: Sim Study's isometric city, ported to the contract (see `PROVENANCE.md`). |
@@ -174,7 +175,7 @@ study.meta.sourceInfo;                         // what was trimmed, dropped or r
   datasim prebuilt study with usable start and as-of dates.
 - The palette and the classic city also accept datasim's `Raw_` table names and event types (`entry`, `query`, `datachg`, `ae`, ...).
 
-The comments in `adapter/datasim.js` give every rule.
+The comments in `core/datasim.js` give every rule.
 
 ### The study.builder adapter
 

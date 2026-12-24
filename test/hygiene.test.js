@@ -134,7 +134,8 @@ test('views keep the same rules as core', () => {
 
 test('the adapter keeps the same rules as core, and is pure', () => {
   assert.ok(adapterJs.length >= 1);
-  for (const file of adapterJs) {
+  // core/datasim.js does the datasim adapter's work, so it is held to the same rules
+  for (const file of [...adapterJs, join(ROOT, 'core', 'datasim.js')]) {
     const src = readFileSync(file, 'utf8');
     const rel = relative(ROOT, file);
     assert.deepEqual(problemsIn(src), [], rel);

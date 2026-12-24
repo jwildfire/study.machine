@@ -150,7 +150,7 @@ Apache License, Version 2.0. `vendor/datasim/0.1.0/SOURCE.md` gives the commit, 
 file at that commit and its sha256; `test/vendor.test.js` checks that the files still match.
 The study in `prebuilt.json` is simulated.
 
-The adapter (`adapter/datasim.js`) that reads it is original to this repository.
+The adapter (`adapter/datasim.js`, its work in `core/datasim.js`) that reads it is original to this repository.
 
 ## The homepage's look (`vendor/rainbow-hex/`, `vendor/fonts/`)
 
