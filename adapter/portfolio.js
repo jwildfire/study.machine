@@ -318,8 +318,10 @@ function eventLogFrom(tables) {
  * Read one snapshot of a study.portfolio study into a study object.
  *
  * @param {object} index  The study's `index.json`, already parsed.
- * @param {function(string): (string|Promise<string>)} readTable  Gives the text of one CSV
- *   file from its path in the study's folder, such as `snapshots/2024-12-31/1_raw/Raw_AE.csv`.
+ * @param {function(string, {bytes: number}): (string|Promise<string>)} readTable  Gives the text
+ *   of one CSV file from its path in the study's folder, such as
+ *   `snapshots/2024-12-31/1_raw/Raw_AE.csv`. `bytes` is the size the index gives: the host should
+ *   stop reading past it, since the size is checked here only once the whole text is given.
  * @param {object} [options]
  * @param {string} [options.date]  The snapshot to read, as `YYYY-MM-DD` (default: the last).
  * @param {string} [options.title]  The study title (default: the index's name, else its study id).
@@ -333,7 +335,7 @@ export async function readPortfolioStudy(index, readTable, options = {}) {
   const tables = await Promise.all(
     entries.map(async (entry) => {
       const path = `snapshots/${asOf}/${RAW_FOLDER}/${entry.file}`;
-      return checkedTable(entry, path, await readTable(path));
+      return checkedTable(entry, path, await readTable(path, { bytes: entry.bytes }));
     }),
   );
   const [first] = tables.find((t) => t.id === 'Raw_STUDY').records;

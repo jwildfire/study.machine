@@ -184,7 +184,8 @@ The comments in `core/datasim.js` give every rule.
 ### The study.portfolio adapter
 
 `adapter/portfolio.js` reads a study that study.portfolio wrote as a folder: an `index.json` and one
-CSV file per table. It fetches nothing; `readTable(path)` gives it each file's text:
+CSV file per table. It fetches nothing; `readTable(path, { bytes })` gives it each file's text.
+`bytes` is the size the index gives, and the host should stop reading past it, as here:
 
 ```js
 import { readPortfolioStudy } from './adapter/portfolio.js';
@@ -195,7 +196,21 @@ const get = async (path) => {
   return res;
 };
 const index = await (await get('index.json')).json();
-const study = await readPortfolioStudy(index, async (path) => (await get(path)).text());
+const study = await readPortfolioStudy(index, async (path, { bytes }) => {
+  const body = (await get(path)).body.getReader();
+  const utf8 = new TextDecoder('utf-8', { ignoreBOM: true });   // true keeps a byte order mark in the text
+  let text = '';
+  let size = 0;
+  for (let part = await body.read(); !part.done; part = await body.read()) {
+    size += part.value.length;
+    if (size > bytes) {
+      await body.cancel();
+      throw new Error(`${path} is larger than the index says`);
+    }
+    text += utf8.decode(part.value, { stream: true });          // a character may be split between parts
+  }
+  return text + utf8.decode();
+});
 ```
 
 - `options.date` picks a snapshot (default: the last); `options.title` sets the title.

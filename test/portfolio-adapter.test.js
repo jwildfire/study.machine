@@ -44,11 +44,11 @@ const byId = (events) => [...events].sort((a, b) => (a.id < b.id ? -1 : 1));
 
 test('the last snapshot is read into a valid study, from its raw tables only', async () => {
   const asked = [];
-  const again = await readPortfolioStudy(freshIndex(), async (path) => {
-    asked.push(path);
+  const again = await readPortfolioStudy(freshIndex(), async (path, options) => {
+    asked.push([path, options]);
     return read(path);
   });
-  assert.deepEqual(asked, rawOf(freshIndex()).map((t) => `snapshots/${LAST}/1_raw/${t.file}`));
+  assert.deepEqual(asked, rawOf(freshIndex()).map((t) => [`snapshots/${LAST}/1_raw/${t.file}`, { bytes: t.bytes }]));
   assert.deepEqual(again, study, 'the same files give the same study');
   assert.deepEqual(validateStudy(study), []);
   const { title, seed, startDate, endDay, source, sourceInfo } = study.meta;
