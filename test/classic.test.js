@@ -17,6 +17,8 @@ import {
   projection,
   perFloorFor,
   siteHeight,
+  peakEnrolled,
+  fitPerFloor,
   pathPoint,
   campusLit,
   litBuildings,
@@ -735,4 +737,88 @@ test('a study with malformed flags is refused by mount', () => {
   const s = tinyStudy();
   s.sites[0].flags = [{ day: 5, flag: 'purple' }];
   assert.throws(() => classic.mount(doc.createElement('div'), s, { reducedMotion: true }));
+});
+
+// --- a site that enrolls far more than its share ---------------------------------
+
+/** A study of `n` sites in which the first site enrolls `big` participants and every other site `each`. */
+function lopsidedStudy(n, big, each) {
+  const sites = Array.from({ length: n }, (_, i) => ({ id: `S${i}` }));
+  const participants = [];
+  sites.forEach((s, i) => {
+    for (let j = 0; j < (i === 0 ? big : each); j++) participants.push({ site: s.id, enrollDay: j });
+  });
+  participants.push({ site: 'S1', enrollDay: null }); // screened, never enrolled
+  return { sites, participants };
+}
+
+/** The label of the tallest building at its peak, per site: where its top edge lands on the stage. */
+function topEdges(study, perFloor) {
+  const labelHeight = Math.max(13, proj.tileWidth * 0.36);
+  const { spots } = layoutCity(study.sites.length);
+  return peakEnrolled(study).map((peak, i) => {
+    const [, y] = proj.P(spots[i][0] + 0.5, spots[i][1] + 0.5, siteHeight(true, peak, perFloor) * proj.k + proj.tileWidth * 0.14);
+    return y - labelHeight;
+  });
+}
+
+test('peakEnrolled counts the enrolled participants of each site, in site order', () => {
+  assert.deepEqual(peakEnrolled(lopsidedStudy(3, 7, 2)), [7, 2, 2]);
+  assert.deepEqual(peakEnrolled({ sites: [{ id: 'A' }], participants: [] }), [0]);
+});
+
+test('a site with far more than its share stays whole on the stage (the roof and label are not cut off)', () => {
+  for (const n of [1, 2, 5, 12, 18, 46]) {
+    for (const big of [30, 95, 400]) {
+      const study = lopsidedStudy(n, big, 1);
+      const target = study.participants.filter((p) => p.enrollDay != null).length;
+      const base = perFloorFor(target, n);
+      const spots = layoutCity(n).spots;
+      const fitted = fitPerFloor(base, peakEnrolled(study), spots, proj);
+      assert.ok(fitted >= base, 'only ever raises perFloor');
+      for (const y of topEdges(study, fitted)) assert.ok(y >= 0, `n=${n} big=${big} top edge ${y}`);
+    }
+  }
+  // the fault itself: without the fit, 95 of 106 at one of 12 sites rises out of the picture
+  const study = lopsidedStudy(12, 95, 1);
+  assert.ok(Math.min(...topEdges(study, perFloorFor(106, 12))) < 0);
+});
+
+test('studies whose buildings already fit keep perFloor as it was', () => {
+  for (const n of [1, 3, 12, 18]) {
+    const study = lopsidedStudy(n, 4, 4); // everyone at their share
+    const target = study.participants.filter((p) => p.enrollDay != null).length;
+    const base = perFloorFor(target, n);
+    assert.equal(fitPerFloor(base, peakEnrolled(study), layoutCity(n).spots, proj), base, `n=${n}`);
+  }
+  // twice the share, the case the layout test above is written for
+  assert.equal(fitPerFloor(2, [16, 8, 8], layoutCity(3).spots, proj), 2);
+  assert.equal(fitPerFloor(2, [], [], proj), 2);
+});
+
+test('the tiny study is left as it was', () => {
+  const study = tinyStudy();
+  const target = study.participants.filter((p) => p.enrollDay != null).length;
+  const base = perFloorFor(target, study.sites.length);
+  assert.equal(fitPerFloor(base, peakEnrolled(study), layoutCity(study.sites.length).spots, proj), base);
+});
+
+test('mounted on a study with one very busy site, nothing is drawn above the top of the stage', () => {
+  const study = tinyStudy();
+  study.sites = Array.from({ length: 12 }, (_, i) => ({ id: `B${i + 1}`, name: `Site ${i + 1}`, country: 'US', openDay: 0, closeDay: null }));
+  study.participants = Array.from({ length: 95 }, (_, i) => ({ id: `Q${i}`, site: 'B1', screenDay: 0, enrollDay: 1, randDay: 1, arm: 'A', endDay: null, outcome: 'ongoing' }));
+  study.events = [{ id: 'E001', parent: null, type: 'study', workflow: 'study', day: 0, participant: null, site: null }];
+  study.tables = {};
+  const { doc } = makeDoc();
+  const host = doc.createElement('div');
+  const handle = classic.mount(host, study, { reducedMotion: true });
+  handle.setDay(30);
+  const log = ctxLog(host);
+  const text = log.filter((c) => c[0] === 'fillText' && /^B1 /.test(c[1]));
+  assert.ok(text.length > 0, 'the busy site has its label');
+  for (const c of log) {
+    if (c[0] === 'moveTo' || c[0] === 'lineTo' || c[0] === 'fillRect') assert.ok(c[2] >= 0, `${c[0]} at y ${c[2]}`);
+    if (c[0] === 'fillText') assert.ok(c[3] >= 0, `text at y ${c[3]}`);
+  }
+  handle.destroy();
 });

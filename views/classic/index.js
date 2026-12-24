@@ -17,7 +17,7 @@ import { createReplay } from '../../core/replay.js';
 import { createEmitter } from '../../core/emitter.js';
 import { createDom } from '../../core/dom.js';
 import { participantById } from '../../core/study.js';
-import { layoutCity, projection, perFloorFor, studyFacts, sendersByDay, campusFor, cityScene, hitTest, pathPoint } from './city.js';
+import { layoutCity, projection, perFloorFor, peakEnrolled, fitPerFloor, studyFacts, sendersByDay, campusFor, cityScene, hitTest, pathPoint } from './city.js';
 import { paintCity } from './draw.js';
 
 /**
@@ -111,7 +111,7 @@ export function mount(el, study, options = {}) {
   const proj = projection(stage.width, stage.height);
   const campus = campusFor(study.departments);
   const target = study.participants.filter((p) => p.enrollDay != null).length;
-  const perFloor = perFloorFor(target, study.sites.length);
+  const perFloor = fitPerFloor(perFloorFor(target, study.sites.length), peakEnrolled(study), layout.spots, proj);
   const facts = studyFacts(study);
   const senders = sendersByDay(study);
   const banner = options.banner === undefined ? 'READY TO SUBMIT' : options.banner;

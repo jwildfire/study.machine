@@ -1,3 +1,7 @@
+# study.machine 0.3.5
+
+- Classic city: a site that enrolls far more than its share no longer rises out of the top of the picture, so its roof and label stay whole. When the tallest building would not fit, every floor stands for a few more participants; studies whose buildings already fit look the same as before.
+
 # study.machine 0.3.4
 
 - Risk colors are back on site roofs in the classic city. A site's roof is green, amber or red by
