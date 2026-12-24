@@ -66,6 +66,10 @@ const MAX_ALL_MIB = 128;
 const MAX_ALL_ROWS = 750000;
 const MAX_TABLE_VALUES = 5000000;
 const MAX_ALL_VALUES = 10000000;
+// Every step up an event id's path is looked for on its own, so the time goes by the square of its parts:
+// one id of 40,000 parts, 0.15 MiB, took 11 seconds. The same study of 1,000 people has 9 at most.
+const MAX_ID_PARTS = 50;
+const TOO_DEEP = new RegExp(`^(?:[^/]*/){${MAX_ID_PARTS}}`);
 
 const FATAL_AE = 'Raw_AE of a death';
 
@@ -293,6 +297,9 @@ function checkedTable(entry, path, text) {
     refuse(`could not be read: ${err.message}`);
   }
   if (table.rows.length !== entry.rows) refuse(`has ${table.rows.length} rows, but the index says ${entry.rows}`);
+  const at = table.columns.indexOf('event_id');
+  const deep = table.rows.find((r) => r[at] !== null && TOO_DEEP.test(r[at]));
+  if (deep) refuse(`has the event id ${said(deep[at])}, and one of more than ${MAX_ID_PARTS} parts cannot be read`);
   // fromEntries makes a plain property of any name, __proto__ too
   return { id: entry.id, records: table.rows.map((r) => Object.fromEntries(table.columns.map((c, i) => [c, r[i]]))) };
 }

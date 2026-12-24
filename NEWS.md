@@ -9,6 +9,7 @@
   (`study.portfolio/index/1`) is provisional, and any other format is refused.
 - It reads at most 5,000,000 values (rows times columns) in a table, and 750,000 rows and 10,000,000
   values in all.
+- An event id may have at most 50 parts, since the time to place one goes by the square of them.
 - The study shows what the database held on the snapshot's date. Anything not entered by then is left
   out, a death included.
 - The datasim adapter's work moved to `core/datasim.js` so that both can use it. `adapter/datasim.js`

@@ -221,6 +221,8 @@ const study = await readPortfolioStudy(index, async (path, { bytes }) => {
   more than 1,000 columns or with more than 5,000,000 values (rows times columns), or more than 128 MiB,
   750,000 rows or 10,000,000 values in all. It also refuses one that lists `1_raw` twice or a table
   without those two columns. How many to fetch at a time is the host's to say, in `readTable`.
+- A file with an event id of more than 50 parts (`a/b` has two) is refused, since a very deep one would
+  take minutes to place.
 - How much memory a study takes goes by its rows and values as well as its bytes. In Node, a study of
   1,000 people over two years (372,000 rows, 3.5 million values) takes about 1 GB at its peak. The most
   we could make one inside all the limits take is about 3.4 GB.
