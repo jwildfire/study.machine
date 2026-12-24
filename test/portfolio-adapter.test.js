@@ -217,6 +217,7 @@ test('an index that cannot be read is refused in a plain sentence, before any fi
   await refused(() => {}, 'This study has no snapshot dated "2024-03-01". Its snapshots run from 2024-02-15 to 2024-03-10.', { date: '2024-03-01' });
   await refused((i) => { i.snapshots[1].folders[0].path = '3_adam'; }, 'The snapshot of 2024-03-10 has no raw tables (folder 1_raw), and a study is drawn day by day from those.');
   await refused((i) => { i.snapshots[1].folders[0].tables = []; }, /has no raw tables/);
+  await refused((i) => { i.snapshots[1].folders.unshift({ path: '1_raw', tables: [] }); }, 'The snapshot of 2024-03-10 lists the folder 1_raw more than once.');
   await refused((i) => { i.snapshots[1].folders[0].tables = rawOf(i).filter((t) => t.id !== 'Raw_SUBJ'); }, /has no table Raw_SUBJ/);
   for (const bad of [
     { file: '../../Raw_AE.csv' }, { id: '../x', file: '../x.csv' }, { id: 'A'.repeat(65), file: `${'A'.repeat(65)}.csv` }, { id: 'Raw_LB', file: 'Raw_LB.csv' },

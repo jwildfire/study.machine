@@ -222,7 +222,8 @@ function rawTablesOf(index, date) {
   const at = dates.indexOf(asOf);
   if (at < 0) throw new Error(`This study has no snapshot dated ${said(asOf)}. Its snapshots run from ${dates[0]} to ${dates.at(-1)}.`);
   const folders = Array.isArray(snapshots[at].folders) ? snapshots[at].folders : [];
-  const raw = folders.find((f) => isObject(f) && f.path === RAW_FOLDER);
+  const [raw, another] = folders.filter((f) => isObject(f) && f.path === RAW_FOLDER);
+  if (another) throw new Error(`The snapshot of ${asOf} lists the folder ${RAW_FOLDER} more than once.`);
   if (!raw || !Array.isArray(raw.tables) || raw.tables.length === 0) {
     throw new Error(`The snapshot of ${asOf} has no raw tables (folder ${RAW_FOLDER}), and a study is drawn day by day from those.`);
   }
