@@ -188,10 +188,51 @@ export function perFloorFor(target, sites) {
 }
 
 /**
+ * How many participants each site enrolls by the end of the study (the most its
+ * building will ever show).
+ *
+ * @param {{sites: {id: string}[], participants: {site: string, enrollDay: ?number}[]}} study
+ * @returns {number[]}  One count per site, in the order of `study.sites`.
+ */
+export function peakEnrolled(study) {
+  const counts = new Map(study.sites.map((s) => [s.id, 0]));
+  for (const p of study.participants) {
+    if (p.enrollDay != null && counts.has(p.site)) counts.set(p.site, counts.get(p.site) + 1);
+  }
+  return study.sites.map((s) => counts.get(s.id));
+}
+
+/**
+ * Raises `perFloor` just enough that the tallest site building, with its roof
+ * and label, stays inside the top of the stage. A site that enrolls far more
+ * than its share would rise out of the picture otherwise. The number is the same
+ * for every site, so buildings stay comparable. A study whose buildings already
+ * fit keeps `perFloor` as it was. Labels that the view moves up, off another
+ * label, are not counted here.
+ *
+ * @param {number} perFloor            From {@link perFloorFor}.
+ * @param {number[]} peaks             Per site, from {@link peakEnrolled}.
+ * @param {number[][]} spots           Per site, its `[x, y]` slot (from `layoutCity`).
+ * @param {ReturnType<typeof projection>} proj
+ * @returns {number}
+ */
+export function fitPerFloor(perFloor, peaks, spots, proj) {
+  const label = Math.max(13, proj.tileWidth * 0.36) + proj.tileWidth * 0.14;
+  const room = (spot) => (proj.P(spot[0] + 0.5, spot[1] + 0.5, 0)[1] - label) / proj.k;
+  let fitted = perFloor;
+  peaks.forEach((peak, i) => {
+    if (!spots[i]) return;
+    const limit = room(spots[i]);
+    while (siteHeight(true, peak, fitted) > limit && fitted < peak) fitted++;
+  });
+  return fitted;
+}
+
+/**
  * The height of a site building, in Sim Study's units: nothing while the site
  * is not open, else a base and one floor per `perFloor` enrolled (at least one
- * floor). As in Sim Study there is no cap: a site that enrolls far more than
- * its share can rise past the top of the stage.
+ * floor). There is no cap here; the view keeps the tallest building on the stage
+ * by choosing `perFloor` with {@link fitPerFloor}.
  *
  * @param {boolean} open
  * @param {number} enrolled
