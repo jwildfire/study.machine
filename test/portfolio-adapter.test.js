@@ -18,12 +18,12 @@ const hashOf = (text) => createHash('sha256').update(text).digest('hex');
 const records = ({ columns, rows }) => rows.map((r) => Object.fromEntries(columns.map((c, i) => [c, r[i]])));
 const study = await readPortfolioStudy(freshIndex(), read);
 
-/** The study with some raw tables' text changed, and the index made to match. */
+/** The study with some raw tables' text changed or added, and the index made to match. */
 function readChanged(changes, options) {
   const index = freshIndex();
-  for (const entry of rawOf(index)) {
-    if (!(entry.id in changes)) continue;
-    const text = changes[entry.id];
+  for (const [id, text] of Object.entries(changes)) {
+    let entry = rawOf(index).find((t) => t.id === id);
+    if (!entry) rawOf(index).push((entry = { id, file: `${id}.csv` }));
     const { columns, rows } = parseTable(text);
     Object.assign(entry, { columns, rows: rows.length, bytes: Buffer.byteLength(text), sha256: hashOf(text) });
   }
@@ -101,6 +101,51 @@ test('each event comes after its parent in the list', () => {
     assert.ok(seen.has(e.parent), e.id);
     seen.add(e.id);
   }
+});
+
+// Rows made by hand in sim.data's shape, all entered days after they happened: how S0004's study ends in
+// a death, and one row for each other table that the tiny study leaves empty or has not got.
+const ENDING = {
+  Raw_SDRGCOMP: 'tiny-study,S0004,N,2024-03-05,2024-03-08T00:00:00Z,2024-03-05,study/site:2/participant:4/treatment_end:1,2024-03-08',
+  Raw_STUDCOMP: 'tiny-study,N,Death,2024-03-08T00:00:00Z,S0004,0X002,2024-03-05,study/site:2/participant:4/study_end:1,2024-03-08',
+  Raw_Death: 'tiny-study,S0004,2024-03-05,Adverse Event,study/site:2/participant:4/study_end:1/death:1,2024-03-08',
+  Raw_AE: 'tiny-study,S0004,Y,Pneumonia,Infections and infestations,5,N,Y,Fatal,Yes,Yes,2024-03-08T00:00:00Z,Y,2024-03-05,2024-03-05,lung infection,study/site:2/participant:4/study_end:1/death:1/ae:fatal,2024-03-08',
+};
+const OTHERS = {
+  Raw_ConMeds: 'tiny-study,S0004,ACETAMINOPHEN,Fatigue,2024-02-01,2024-02-02,study/site:2/participant:4/ae:1/conmed:1,2024-02-06',
+  Raw_AntiCancer: 'tiny-study,S0004,RADIOTHERAPY,2024-03-02,study/site:2/participant:4/anticancer:1,2024-03-08',
+  Raw_Consents: 'tiny-study,S0001,2024-02-05,WITHDRAWAL OF CONSENT,MAIN STUDY CONSENT,study/site:2/participant:1/study_end:1/consent:1,2024-02-09',
+  Raw_EG: 'studyid,subjid,visnam,eg_dt,egtstnam,egresn,egresu,event_id,entered_dt\n' +
+    'tiny-study,S0004,VISIT 1,2024-01-25,"QTcF Interval, Aggregate",408,msec,study/site:2/participant:4/visit:2/ecg:1,2024-01-29',
+  Raw_QS: 'studyid,subjid,visnam,qs_dt,qststnam,qsresn,event_id,entered_dt\n' +
+    'tiny-study,S0004,VISIT 1,2024-01-25,ADAS-Cog (11),26,study/site:2/participant:4/visit:2/score:ADAS-Cog (11),2024-01-29',
+};
+const withRows = (added) => readChanged(Object.fromEntries(Object.entries(added).map(([id, row]) => {
+  const file = rawOf(freshIndex()).find((t) => t.id === id)?.file;
+  return [id, `${file ? read(`snapshots/${LAST}/1_raw/${file}`) : ''}${row}\n`];
+})));
+
+test('each table gives its events their own day, workflow and parent', async () => {
+  const got = await withRows({ ...ENDING, ...OTHERS });
+  assert.deepEqual(validateStudy(got), []);
+  assert.equal(got.meta.sourceInfo.droppedRowsTotal + got.meta.sourceInfo.parentsMissing, 0);
+  const four = 'study/site:2/participant:4';
+  const events = new Map(got.events.map((e) => [e.id, e]));
+  for (const [id, parent, type, workflow, day] of [
+    [`${four}/treatment_end:1`, four, 'treatment_end', 'treatment_end', 64],
+    [`${four}/study_end:1`, four, 'study_end', 'study_end', 64],
+    [`${four}/study_end:1/death:1`, `${four}/study_end:1`, 'death', 'death', 64],
+    [`${four}/study_end:1/death:1/ae:fatal`, `${four}/study_end:1/death:1`, 'ae', 'raw_ae', 64],
+    [`${four}/ae:1/conmed:1`, `${four}/ae:1`, 'conmed', 'conmed', 31],
+    [`${four}/anticancer:1`, four, 'anticancer', 'raw_anticancer', 61],
+    ['study/site:2/participant:1/study_end:1/consent:1', 'study/site:2/participant:1/study_end:1', 'consent', 'raw_consents', 35],
+    [`${four}/visit:2/ecg:1`, `${four}/visit:2`, 'ecg', 'raw_eg', 24],
+    [`${four}/visit:2/score:ADAS-Cog (11)`, `${four}/visit:2`, 'score', 'raw_qs', 24],
+  ]) {
+    assert.deepEqual(events.get(id), { id, parent, type, workflow, day, participant: id.includes(four) ? 'S0004' : 'S0001', site: '0X002' });
+  }
+  const { outcome, endDay } = got.participants.find((p) => p.id === 'S0004');
+  assert.deepEqual([outcome, endDay], ['died', 64]);
 });
 
 test('a row under a death that is not entered yet gives no death away', async () => {
