@@ -11,7 +11,10 @@
   out, a death included.
 - The datasim adapter's work moved to `core/datasim.js` so that both can use it. `adapter/datasim.js`
   exports the same names and gives the same studies.
-- No change to the views, the demo or the pages.
+- A site opens on the day it was entered, and vital signs and responses take their visit's date: the
+  adapter has no rule for their own dates, which never changed anything for sim.data's tables.
+- No change to the views, the demo or the pages. The site's copy of `core/` and `adapter/` also gets
+  the two new files, `core/datasim.js` and `adapter/portfolio.js`.
 
 # study.machine 0.3.5
 
