@@ -110,7 +110,7 @@ const OTHERS = {
   Raw_EG: 'studyid,subjid,visnam,eg_dt,egtstnam,egresn,egresu,event_id,entered_dt\n' +
     'tiny-study,S0004,VISIT 1,2024-01-25,"QTcF Interval, Aggregate",408,msec,study/site:2/participant:4/visit:2/ecg:1,2024-01-29',
   Raw_QS: 'studyid,subjid,visnam,qs_dt,qststnam,qsresn,event_id,entered_dt\n' +
-    'tiny-study,S0004,VISIT 1,2024-01-25,ADAS-Cog (11),26,study/site:2/participant:4/visit:2/score:ADAS-Cog (11),2024-01-29',
+    'tiny-study,S0004,VISIT 1,2024-01-25,Pain at rest/moving,26,study/site:2/participant:4/visit:2/score:Pain at rest/moving,2024-01-29',
 };
 const withRows = (added) => readChanged(Object.fromEntries(Object.entries(added).map(([id, row]) => {
   const file = rawOf(freshIndex()).find((t) => t.id === id)?.file;
@@ -132,7 +132,7 @@ test('each table gives its events their own day, workflow and parent', async () 
     [`${four}/anticancer:1`, four, 'anticancer', 'raw_anticancer', 61],
     ['study/site:2/participant:1/study_end:1/consent:1', 'study/site:2/participant:1/study_end:1', 'consent', 'raw_consents', 35],
     [`${four}/visit:2/ecg:1`, `${four}/visit:2`, 'ecg', 'raw_eg', 24],
-    [`${four}/visit:2/score:ADAS-Cog (11)`, `${four}/visit:2`, 'score', 'raw_qs', 24],
+    [`${four}/visit:2/score:Pain at rest/moving`, `${four}/visit:2`, 'score', 'raw_qs', 24],
   ]) {
     assert.deepEqual(events.get(id), { id, parent, type, workflow, day, participant: id.includes(four) ? 'S0004' : 'S0001', site: '0X002' });
   }

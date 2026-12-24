@@ -253,10 +253,13 @@ function checkedTable(entry, path, text) {
   return { id: entry.id, records: table.rows.map((r) => Object.fromEntries(table.columns.map((c, i) => [c, r[i]]))) };
 }
 
-/** The part of an event id before its last `/`, or null for the study's own. */
-function pathBefore(id) {
-  const cut = id.lastIndexOf('/');
-  return cut < 0 ? null : id.slice(0, cut);
+/**
+ * The parent's id and the type in an event id. The last part starts at the last
+ * `/` with a `word:` after it, since a score's name may hold a `/` of its own.
+ */
+function readId(id) {
+  const [, parent = null, type = id] = /^(.*)\/([a-z_]+):/s.exec(id) ?? [];
+  return { parent, type };
 }
 
 /** The event log the rows' ids and dates give. */
@@ -269,8 +272,8 @@ function eventLogFrom(tables) {
   const events = new Map();
   const add = (id, day, workflow) => {
     if (events.has(id)) return;
-    const type = id.slice(id.lastIndexOf('/') + 1).split(':')[0];
-    events.set(id, { event_id: id, parent_id: pathBefore(id), event_type: type, workflow, event_dt: day });
+    const { parent, type } = readId(id);
+    events.set(id, { event_id: id, parent_id: parent, event_type: type, workflow, event_dt: day });
   };
   const others = tables.map((t) => t.id).filter((id) => !EVENT_TABLES.has(id));
   for (const name of [...EVENT_TABLES.keys(), ...others]) {
@@ -278,7 +281,7 @@ function eventLogFrom(tables) {
     for (const r of byId.get(name) ?? []) {
       const id = r.event_id;
       if (id === null) continue;
-      const parent = pathBefore(id);
+      const { parent } = readId(id);
       const day = (name === 'Raw_IE' ? screened.get(parent) : r[date]) ?? r.entered_dt;
       if (name === 'Raw_LB' && /\/lab_panel:[^/]*$/.test(parent)) add(parent, day, 'lab_panel');
       add(id, day, workflow);
