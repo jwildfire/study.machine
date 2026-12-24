@@ -1,3 +1,18 @@
+# study.machine 0.4.0 (unreleased)
+
+- New adapter for studies that study.portfolio keeps as a folder of tables: `readPortfolioStudy(index,
+  readTable, options)` in `adapter/portfolio.js`, exported as `./adapter/portfolio`. Give it a study's
+  parsed `index.json` and a function that returns a file's text; it returns a study all six views
+  draw. It fetches nothing itself.
+- It reads one snapshot's raw tables, checks every file against the index (size, sha256, columns and
+  rows) and refuses one that differs in a sentence that names it. The folder layout
+  (`study.portfolio/index/1`) is provisional, and any other format is refused.
+- The study shows what the database held on the snapshot's date. Anything not entered by then is left
+  out, a death included.
+- The datasim adapter's work moved to `core/datasim.js` so that both can use it. `adapter/datasim.js`
+  exports the same names and gives the same studies.
+- No change to the views, the demo or the pages.
+
 # study.machine 0.3.5
 
 - Classic city: a site that enrolls far more than its share no longer rises out of the top of the picture, so its roof and label stay whole. When the tallest building would not fit, every floor stands for a few more participants; studies whose buildings already fit look the same as before.
