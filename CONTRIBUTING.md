@@ -7,8 +7,9 @@ picks. This section says what a view must do, the rules its source keeps, and ex
 pull request that adds one must include. The tests check most of it.
 
 All data must be simulated. Never put real patient, site or study data in a view, its tests, its
-previews or the pull request text. The study in `vendor/` is simulated by sim.data and the two
-test fixtures are made up; use those.
+previews or the pull request text. The study in `vendor/` and the one in
+`test/fixtures/tiny-portfolio-study/` are simulated by sim.data, and the other two test fixtures are
+made up; use those.
 
 ### The view contract, in brief
 

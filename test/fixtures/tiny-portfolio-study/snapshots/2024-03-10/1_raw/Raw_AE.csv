@@ -1,0 +1,4 @@
+studyid,subjid,aeser,mdrpt_nsv,mdrsoc_nsv,aetoxgr,aeongo,aerel,aeout,aereldrv,aesdth,mincreated_dts,drv_sae_late_flag,aest_dt,aeen_dt,aeterm,event_id,entered_dt
+tiny-study,S0002,N,Insomnia,Psychiatric disorders,3,N,Y,Recovered/Resolved,Yes,No,2024-02-15T00:00:00Z,,2024-02-13,2024-03-02,difficulty sleeping,study/site:1/participant:2/ae:3,2024-02-15
+tiny-study,S0004,N,Fatigue,General disorders and administration site conditions,2,N,N,Recovered/Resolved,No,No,2024-02-06T00:00:00Z,,2024-01-31,2024-02-01,fatigued,study/site:2/participant:4/ae:1,2024-02-06
+tiny-study,S0004,Y,Insomnia,Psychiatric disorders,4,Y,Y,Not Recovered/Not Resolved,Yes,No,2024-03-04T00:00:00Z,N,2024-03-03,2024-03-10,unable to sleep,study/site:2/participant:4/ae:4,2024-03-04

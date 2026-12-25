@@ -150,7 +150,15 @@ Apache License, Version 2.0. `vendor/datasim/0.1.0/SOURCE.md` gives the commit, 
 file at that commit and its sha256; `test/vendor.test.js` checks that the files still match.
 The study in `prebuilt.json` is simulated.
 
-The adapter (`adapter/datasim.js`) that reads it is original to this repository.
+The adapter (`adapter/datasim.js`, its work in `core/datasim.js`) that reads it is original to this repository.
+
+## The simulated test study (`test/fixtures/tiny-portfolio-study/`)
+
+Made for this repository with sim.data 0.5.0 (https://github.com/jwildfire/sim.data, commit
+0dd5773f63411af83c1f7435bdfa8b41d8f64521) and written with study.portfolio's own functions
+(https://github.com/jwildfire/study.portfolio), both Apache-2.0. `make.R` there gives the seed,
+the settings and the steps. The adapter that reads it (`adapter/portfolio.js`) is original to this
+repository.
 
 ## The homepage's look (`vendor/rainbow-hex/`, `vendor/fonts/`)
 

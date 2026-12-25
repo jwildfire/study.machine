@@ -1,0 +1,81 @@
+studyid,subjid,tiver,ietestcd,ietest,ieorres,iecat,event_id,entered_dt
+tiny-study,S0002,A1,excl1,Prior treatment with a drug of the same class,No,Exclusion,study/site:1/participant:2/ie:excl1,2024-01-13
+tiny-study,S0002,A1,excl10,"Known HIV, hepatitis B or hepatitis C infection that is not controlled",No,Exclusion,study/site:1/participant:2/ie:excl10,2024-01-13
+tiny-study,S0002,A1,excl2,Another interventional study within the last 30 days,No,Exclusion,study/site:1/participant:2/ie:excl2,2024-01-13
+tiny-study,S0002,A1,excl3,Active uncontrolled infection,No,Exclusion,study/site:1/participant:2/ie:excl3,2024-01-13
+tiny-study,S0002,A1,excl4,Pregnant or breastfeeding,No,Exclusion,study/site:1/participant:2/ie:excl4,2024-01-13
+tiny-study,S0002,A1,excl5,Known allergy to the study drug or its ingredients,No,Exclusion,study/site:1/participant:2/ie:excl5,2024-01-13
+tiny-study,S0002,A1,excl6,Major surgery within the last 4 weeks,No,Exclusion,study/site:1/participant:2/ie:excl6,2024-01-13
+tiny-study,S0002,A1,excl7,Untreated or symptomatic brain metastases,No,Exclusion,study/site:1/participant:2/ie:excl7,2024-01-13
+tiny-study,S0002,A1,excl8,Significant heart disease within the last 6 months,No,Exclusion,study/site:1/participant:2/ie:excl8,2024-01-13
+tiny-study,S0002,A1,excl9,Another active cancer within the last 3 years,No,Exclusion,study/site:1/participant:2/ie:excl9,2024-01-13
+tiny-study,S0002,A1,incl1,Age 18 years or older at screening,Yes,Inclusion,study/site:1/participant:2/ie:incl1,2024-01-13
+tiny-study,S0002,A1,incl10,Agrees to use effective contraception,Yes,Inclusion,study/site:1/participant:2/ie:incl10,2024-01-13
+tiny-study,S0002,A1,incl2,Signed informed consent before any study procedure,Yes,Inclusion,study/site:1/participant:2/ie:incl2,2024-01-13
+tiny-study,S0002,A1,incl3,Confirmed diagnosis of the condition under study,Yes,Inclusion,study/site:1/participant:2/ie:incl3,2024-01-13
+tiny-study,S0002,A1,incl4,Measurable disease at baseline,Yes,Inclusion,study/site:1/participant:2/ie:incl4,2024-01-13
+tiny-study,S0002,A1,incl5,Performance status 0 or 1,Yes,Inclusion,study/site:1/participant:2/ie:incl5,2024-01-13
+tiny-study,S0002,A1,incl6,Adequate bone marrow function at screening,Yes,Inclusion,study/site:1/participant:2/ie:incl6,2024-01-13
+tiny-study,S0002,A1,incl7,Adequate liver function at screening,Yes,Inclusion,study/site:1/participant:2/ie:incl7,2024-01-13
+tiny-study,S0002,A1,incl8,Adequate kidney function at screening,Yes,Inclusion,study/site:1/participant:2/ie:incl8,2024-01-13
+tiny-study,S0002,A1,incl9,Life expectancy of at least 3 months,Yes,Inclusion,study/site:1/participant:2/ie:incl9,2024-01-13
+tiny-study,S0001,A1,excl1,Prior treatment with a drug of the same class,No,Exclusion,study/site:2/participant:1/ie:excl1,2024-01-18
+tiny-study,S0001,A1,excl10,"Known HIV, hepatitis B or hepatitis C infection that is not controlled",No,Exclusion,study/site:2/participant:1/ie:excl10,2024-01-18
+tiny-study,S0001,A1,excl2,Another interventional study within the last 30 days,No,Exclusion,study/site:2/participant:1/ie:excl2,2024-01-18
+tiny-study,S0001,A1,excl3,Active uncontrolled infection,No,Exclusion,study/site:2/participant:1/ie:excl3,2024-01-18
+tiny-study,S0001,A1,excl4,Pregnant or breastfeeding,No,Exclusion,study/site:2/participant:1/ie:excl4,2024-01-18
+tiny-study,S0001,A1,excl5,Known allergy to the study drug or its ingredients,No,Exclusion,study/site:2/participant:1/ie:excl5,2024-01-18
+tiny-study,S0001,A1,excl6,Major surgery within the last 4 weeks,No,Exclusion,study/site:2/participant:1/ie:excl6,2024-01-18
+tiny-study,S0001,A1,excl7,Untreated or symptomatic brain metastases,No,Exclusion,study/site:2/participant:1/ie:excl7,2024-01-18
+tiny-study,S0001,A1,excl8,Significant heart disease within the last 6 months,No,Exclusion,study/site:2/participant:1/ie:excl8,2024-01-18
+tiny-study,S0001,A1,excl9,Another active cancer within the last 3 years,No,Exclusion,study/site:2/participant:1/ie:excl9,2024-01-18
+tiny-study,S0001,A1,incl1,Age 18 years or older at screening,Yes,Inclusion,study/site:2/participant:1/ie:incl1,2024-01-18
+tiny-study,S0001,A1,incl10,Agrees to use effective contraception,Yes,Inclusion,study/site:2/participant:1/ie:incl10,2024-01-18
+tiny-study,S0001,A1,incl2,Signed informed consent before any study procedure,Yes,Inclusion,study/site:2/participant:1/ie:incl2,2024-01-18
+tiny-study,S0001,A1,incl3,Confirmed diagnosis of the condition under study,Yes,Inclusion,study/site:2/participant:1/ie:incl3,2024-01-18
+tiny-study,S0001,A1,incl4,Measurable disease at baseline,Yes,Inclusion,study/site:2/participant:1/ie:incl4,2024-01-18
+tiny-study,S0001,A1,incl5,Performance status 0 or 1,Yes,Inclusion,study/site:2/participant:1/ie:incl5,2024-01-18
+tiny-study,S0001,A1,incl6,Adequate bone marrow function at screening,Yes,Inclusion,study/site:2/participant:1/ie:incl6,2024-01-18
+tiny-study,S0001,A1,incl7,Adequate liver function at screening,Yes,Inclusion,study/site:2/participant:1/ie:incl7,2024-01-18
+tiny-study,S0001,A1,incl8,Adequate kidney function at screening,Yes,Inclusion,study/site:2/participant:1/ie:incl8,2024-01-18
+tiny-study,S0001,A1,incl9,Life expectancy of at least 3 months,Yes,Inclusion,study/site:2/participant:1/ie:incl9,2024-01-18
+tiny-study,S0003,A1,excl1,Prior treatment with a drug of the same class,No,Exclusion,study/site:2/participant:3/ie:excl1,2024-01-20
+tiny-study,S0003,A1,excl10,"Known HIV, hepatitis B or hepatitis C infection that is not controlled",No,Exclusion,study/site:2/participant:3/ie:excl10,2024-01-20
+tiny-study,S0003,A1,excl2,Another interventional study within the last 30 days,No,Exclusion,study/site:2/participant:3/ie:excl2,2024-01-20
+tiny-study,S0003,A1,excl3,Active uncontrolled infection,No,Exclusion,study/site:2/participant:3/ie:excl3,2024-01-20
+tiny-study,S0003,A1,excl4,Pregnant or breastfeeding,No,Exclusion,study/site:2/participant:3/ie:excl4,2024-01-20
+tiny-study,S0003,A1,excl5,Known allergy to the study drug or its ingredients,Yes,Exclusion,study/site:2/participant:3/ie:excl5,2024-01-20
+tiny-study,S0003,A1,excl6,Major surgery within the last 4 weeks,No,Exclusion,study/site:2/participant:3/ie:excl6,2024-01-20
+tiny-study,S0003,A1,excl7,Untreated or symptomatic brain metastases,No,Exclusion,study/site:2/participant:3/ie:excl7,2024-01-20
+tiny-study,S0003,A1,excl8,Significant heart disease within the last 6 months,No,Exclusion,study/site:2/participant:3/ie:excl8,2024-01-20
+tiny-study,S0003,A1,excl9,Another active cancer within the last 3 years,No,Exclusion,study/site:2/participant:3/ie:excl9,2024-01-20
+tiny-study,S0003,A1,incl1,Age 18 years or older at screening,Yes,Inclusion,study/site:2/participant:3/ie:incl1,2024-01-20
+tiny-study,S0003,A1,incl10,Agrees to use effective contraception,Yes,Inclusion,study/site:2/participant:3/ie:incl10,2024-01-20
+tiny-study,S0003,A1,incl2,Signed informed consent before any study procedure,Yes,Inclusion,study/site:2/participant:3/ie:incl2,2024-01-20
+tiny-study,S0003,A1,incl3,Confirmed diagnosis of the condition under study,Yes,Inclusion,study/site:2/participant:3/ie:incl3,2024-01-20
+tiny-study,S0003,A1,incl4,Measurable disease at baseline,Yes,Inclusion,study/site:2/participant:3/ie:incl4,2024-01-20
+tiny-study,S0003,A1,incl5,Performance status 0 or 1,Yes,Inclusion,study/site:2/participant:3/ie:incl5,2024-01-20
+tiny-study,S0003,A1,incl6,Adequate bone marrow function at screening,No,Inclusion,study/site:2/participant:3/ie:incl6,2024-01-20
+tiny-study,S0003,A1,incl7,Adequate liver function at screening,Yes,Inclusion,study/site:2/participant:3/ie:incl7,2024-01-20
+tiny-study,S0003,A1,incl8,Adequate kidney function at screening,Yes,Inclusion,study/site:2/participant:3/ie:incl8,2024-01-20
+tiny-study,S0003,A1,incl9,Life expectancy of at least 3 months,Yes,Inclusion,study/site:2/participant:3/ie:incl9,2024-01-20
+tiny-study,S0004,A1,excl1,Prior treatment with a drug of the same class,No,Exclusion,study/site:2/participant:4/ie:excl1,2024-01-18
+tiny-study,S0004,A1,excl10,"Known HIV, hepatitis B or hepatitis C infection that is not controlled",No,Exclusion,study/site:2/participant:4/ie:excl10,2024-01-18
+tiny-study,S0004,A1,excl2,Another interventional study within the last 30 days,No,Exclusion,study/site:2/participant:4/ie:excl2,2024-01-18
+tiny-study,S0004,A1,excl3,Active uncontrolled infection,No,Exclusion,study/site:2/participant:4/ie:excl3,2024-01-18
+tiny-study,S0004,A1,excl4,Pregnant or breastfeeding,No,Exclusion,study/site:2/participant:4/ie:excl4,2024-01-18
+tiny-study,S0004,A1,excl5,Known allergy to the study drug or its ingredients,No,Exclusion,study/site:2/participant:4/ie:excl5,2024-01-18
+tiny-study,S0004,A1,excl6,Major surgery within the last 4 weeks,No,Exclusion,study/site:2/participant:4/ie:excl6,2024-01-18
+tiny-study,S0004,A1,excl7,Untreated or symptomatic brain metastases,No,Exclusion,study/site:2/participant:4/ie:excl7,2024-01-18
+tiny-study,S0004,A1,excl8,Significant heart disease within the last 6 months,No,Exclusion,study/site:2/participant:4/ie:excl8,2024-01-18
+tiny-study,S0004,A1,excl9,Another active cancer within the last 3 years,No,Exclusion,study/site:2/participant:4/ie:excl9,2024-01-18
+tiny-study,S0004,A1,incl1,Age 18 years or older at screening,Yes,Inclusion,study/site:2/participant:4/ie:incl1,2024-01-18
+tiny-study,S0004,A1,incl10,Agrees to use effective contraception,Yes,Inclusion,study/site:2/participant:4/ie:incl10,2024-01-18
+tiny-study,S0004,A1,incl2,Signed informed consent before any study procedure,Yes,Inclusion,study/site:2/participant:4/ie:incl2,2024-01-18
+tiny-study,S0004,A1,incl3,Confirmed diagnosis of the condition under study,Yes,Inclusion,study/site:2/participant:4/ie:incl3,2024-01-18
+tiny-study,S0004,A1,incl4,Measurable disease at baseline,Yes,Inclusion,study/site:2/participant:4/ie:incl4,2024-01-18
+tiny-study,S0004,A1,incl5,Performance status 0 or 1,Yes,Inclusion,study/site:2/participant:4/ie:incl5,2024-01-18
+tiny-study,S0004,A1,incl6,Adequate bone marrow function at screening,Yes,Inclusion,study/site:2/participant:4/ie:incl6,2024-01-18
+tiny-study,S0004,A1,incl7,Adequate liver function at screening,Yes,Inclusion,study/site:2/participant:4/ie:incl7,2024-01-18
+tiny-study,S0004,A1,incl8,Adequate kidney function at screening,Yes,Inclusion,study/site:2/participant:4/ie:incl8,2024-01-18
+tiny-study,S0004,A1,incl9,Life expectancy of at least 3 months,Yes,Inclusion,study/site:2/participant:4/ie:incl9,2024-01-18

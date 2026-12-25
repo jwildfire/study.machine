@@ -1,0 +1,13 @@
+studyid,toxgrg_nsv,lb_dt,lbtstnam,rptresn,battrnam,subjid,visnam,event_id,entered_dt
+tiny-study,0,2024-01-03,Alanine Aminotransferase,24,CHEMISTRY PANEL,S0002,Screening,study/site:1/participant:2/visit:1/lab_panel:LB/lab:1,2024-01-04
+tiny-study,0,2024-01-03,Glucose,88,CHEMISTRY PANEL,S0002,Screening,study/site:1/participant:2/visit:1/lab_panel:LB/lab:2,2024-01-04
+tiny-study,0,2024-01-16,Alanine Aminotransferase,28,CHEMISTRY PANEL,S0002,VISIT 1,study/site:1/participant:2/visit:2/lab_panel:LB/lab:1,2024-01-31
+tiny-study,0,2024-01-16,Glucose,80,CHEMISTRY PANEL,S0002,VISIT 1,study/site:1/participant:2/visit:2/lab_panel:LB/lab:2,2024-01-31
+tiny-study,0,2024-01-13,Alanine Aminotransferase,35,CHEMISTRY PANEL,S0001,Screening,study/site:2/participant:1/visit:1/lab_panel:LB/lab:1,2024-01-21
+tiny-study,0,2024-01-13,Glucose,84,CHEMISTRY PANEL,S0001,Screening,study/site:2/participant:1/visit:1/lab_panel:LB/lab:2,2024-01-21
+tiny-study,0,2024-01-13,Alanine Aminotransferase,28,CHEMISTRY PANEL,S0003,Screening,study/site:2/participant:3/visit:1/lab_panel:LB/lab:1,2024-01-16
+tiny-study,0,2024-01-13,Glucose,83,CHEMISTRY PANEL,S0003,Screening,study/site:2/participant:3/visit:1/lab_panel:LB/lab:2,2024-01-16
+tiny-study,0,2024-01-13,Alanine Aminotransferase,26,CHEMISTRY PANEL,S0004,Screening,study/site:2/participant:4/visit:1/lab_panel:LB/lab:1,2024-01-19
+tiny-study,0,2024-01-13,Glucose,77,CHEMISTRY PANEL,S0004,Screening,study/site:2/participant:4/visit:1/lab_panel:LB/lab:2,2024-01-19
+tiny-study,0,2024-01-25,Alanine Aminotransferase,27,CHEMISTRY PANEL,S0004,VISIT 1,study/site:2/participant:4/visit:2/lab_panel:LB/lab:1,2024-01-31
+tiny-study,0,2024-01-25,Glucose,77,CHEMISTRY PANEL,S0004,VISIT 1,study/site:2/participant:4/visit:2/lab_panel:LB/lab:2,2024-01-31

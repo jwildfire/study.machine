@@ -1,6 +1,6 @@
 {
   "name": "study.machine",
-  "version": "0.3.5",
+  "version": "0.4.0",
   "description": "Views that replay a simulated clinical study day by day, behind one small contract.",
   "type": "module",
   "private": true,
@@ -11,6 +11,7 @@
     "./portfolio": "./portfolio/index.js",
     "./views": "./views/index.js",
     "./adapter/datasim": "./adapter/datasim.js",
+    "./adapter/portfolio": "./adapter/portfolio.js",
     "./adapter/studybuilder": "./adapter/studybuilder.js"
   },
   "scripts": {

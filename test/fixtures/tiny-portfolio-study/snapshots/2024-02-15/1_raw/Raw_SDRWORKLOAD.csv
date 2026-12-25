@@ -1,0 +1,2 @@
+study_id,site_id,pending_sdr_visit_count,upcoming_imv_flag,next_imv_start_date,as_of_date,event_id,entered_dt
+tiny-study,0X002,4,Yes,2024-03-13,2024-02-15,study/site:2/sdr_workload:1,2024-01-13

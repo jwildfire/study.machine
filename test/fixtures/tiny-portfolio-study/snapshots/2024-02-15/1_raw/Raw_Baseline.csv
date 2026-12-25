@@ -1,0 +1,5 @@
+studyid,subjid,scan_dt,event_id,entered_dt
+tiny-study,S0002,2024-01-04,study/site:1/participant:2/baseline:1,2024-01-13
+tiny-study,S0001,2024-01-13,study/site:2/participant:1/baseline:1,2024-01-14
+tiny-study,S0003,2024-01-13,study/site:2/participant:3/baseline:1,2024-01-18
+tiny-study,S0004,2024-01-14,study/site:2/participant:4/baseline:1,2024-01-22

@@ -1,0 +1,3 @@
+protocol,pi_number,pi_first_name,pi_last_name,site_status,site_active_dt,city,state,country,event_id,entered_dt
+tiny-study,0X001,Joanne,Doe,Active,2024-01-03,Tokyo,Kanto,Japan,study/site:1,2024-01-03
+tiny-study,0X002,Fred,Smith,Active,2024-01-13,Tokyo,Kanto,Japan,study/site:2,2024-01-13

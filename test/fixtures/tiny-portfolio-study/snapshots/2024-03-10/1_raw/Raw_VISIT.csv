@@ -1,0 +1,9 @@
+studyid,visit_dt,foldername,instancename,subjid,invid,event_id,entered_dt
+tiny-study,2024-01-03,Screening,Screening,S0002,0X001,study/site:1/participant:2/visit:1,2024-01-04
+tiny-study,2024-01-16,VISIT 1,VISIT 1,S0002,0X001,study/site:1/participant:2/visit:2,2024-01-31
+tiny-study,2024-02-15,VISIT 2,VISIT 2,S0002,0X001,study/site:1/participant:2/visit:3,2024-02-16
+tiny-study,2024-01-13,Screening,Screening,S0001,0X002,study/site:2/participant:1/visit:1,2024-01-21
+tiny-study,2024-01-13,Screening,Screening,S0003,0X002,study/site:2/participant:3/visit:1,2024-01-16
+tiny-study,2024-01-13,Screening,Screening,S0004,0X002,study/site:2/participant:4/visit:1,2024-01-15
+tiny-study,2024-01-25,VISIT 1,VISIT 1,S0004,0X002,study/site:2/participant:4/visit:2,2024-01-29
+tiny-study,2024-02-24,VISIT 2,VISIT 2,S0004,0X002,study/site:2/participant:4/visit:3,2024-02-24

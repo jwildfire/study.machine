@@ -1,0 +1,15 @@
+studyid,pktpt,pkperf,subjid,foldername,pkdat,event_id,entered_dt
+tiny-study,Cycle 1 Day 1,Yes,S0002,VISIT 1,2024-01-16,study/site:1/participant:2/visit:2/pk:1,2024-01-31
+tiny-study,Cycle 1 Day 1,Yes,S0002,VISIT 1,2024-01-16,study/site:1/participant:2/visit:2/pk:2,2024-01-31
+tiny-study,Cycle 1 Day 1,Yes,S0002,VISIT 1,2024-01-16,study/site:1/participant:2/visit:2/pk:3,2024-01-31
+tiny-study,Cycle 1 Day 2,Yes,S0002,VISIT 1,2024-01-17,study/site:1/participant:2/visit:2/pk:4,2024-02-01
+tiny-study,Cycle 1 Day 4,Yes,S0002,VISIT 1,2024-01-19,study/site:1/participant:2/visit:2/pk:5,2024-02-03
+tiny-study,Cycle 1 Day 8,Yes,S0002,VISIT 1,2024-01-23,study/site:1/participant:2/visit:2/pk:6,2024-02-07
+tiny-study,Cycle 1 Day 15,Yes,S0002,VISIT 1,2024-01-30,study/site:1/participant:2/visit:2/pk:7,2024-02-14
+tiny-study,Cycle 1 Day 1,Yes,S0004,VISIT 1,2024-01-25,study/site:2/participant:4/visit:2/pk:1,2024-01-30
+tiny-study,Cycle 1 Day 1,Yes,S0004,VISIT 1,2024-01-25,study/site:2/participant:4/visit:2/pk:2,2024-01-30
+tiny-study,Cycle 1 Day 1,No,S0004,VISIT 1,2024-01-25,study/site:2/participant:4/visit:2/pk:3,2024-01-30
+tiny-study,Cycle 1 Day 2,No,S0004,VISIT 1,2024-01-26,study/site:2/participant:4/visit:2/pk:4,2024-01-31
+tiny-study,Cycle 1 Day 4,Yes,S0004,VISIT 1,2024-01-28,study/site:2/participant:4/visit:2/pk:5,2024-02-02
+tiny-study,Cycle 1 Day 8,Yes,S0004,VISIT 1,2024-02-01,study/site:2/participant:4/visit:2/pk:6,2024-02-06
+tiny-study,Cycle 1 Day 15,Yes,S0004,VISIT 1,2024-02-08,study/site:2/participant:4/visit:2/pk:7,2024-02-13

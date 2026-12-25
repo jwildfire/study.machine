@@ -7,7 +7,7 @@ A view draws it on a fixed 960 x 600 stage as of any day you pick, forwards or b
 The host page owns the clock, the play controls and a side panel; a view owns only its stage.
 
 All study data in this repository is simulated or made up. The simulated study is datasim's
-prebuilt study, in `vendor/`. The test fixtures are typed in by hand, and the portfolio page's
+prebuilt study, in `vendor/`. Two test fixtures are typed in by hand and one is simulated by sim.data, and the portfolio page's
 studies are generated from fixed seeds. None of it comes from a real study, site or person.
 
 datasim was renamed sim.data on 19 Dec 2026 (https://github.com/jwildfire/sim.data). The vendored study and the adapter keep the datasim 0.1.0 names because the study was released under that name.
@@ -27,6 +27,7 @@ It draws a zoomable atlas with heat layers and a city built on Classic. The site
 | `core/palette.js` | Shared colors for participant statuses, raw tables and event lanes. |
 | `core/dom.js` | A small DOM helper that sets text as text and refuses HTML strings and inline handlers. |
 | `core/emitter.js` | A tiny event emitter. |
+| `core/datasim.js` | The work behind `adapter/datasim.js`. |
 | `core/follow-panel.js`, `core/follow-panel.css` | A panel that follows one participant: facts, timeline, selected event with its rows, and a row tally. |
 | `core/index.js` | The public API in one import. |
 | `views/classic/` | The classic city view: Sim Study's isometric city, ported to the contract (see `PROVENANCE.md`). |
@@ -37,6 +38,7 @@ It draws a zoomable atlas with heat layers and a city built on Classic. The site
 | `views/tree/` | The Christmas tree view: participants as lights stepping down the tiers of a pixel tree, events as ornaments, and every row falling into its table's present. |
 | `views/index.js` | The list of views a host offers. |
 | `adapter/datasim.js` | Turns datasim's prebuilt study (`datasim-prebuilt/1`) into a study object. Pure: no DOM, no network. |
+| `adapter/portfolio.js` | Reads a study kept as a folder of tables (`study.portfolio/index/1`) into a study object. Its caller gives it the files' text. |
 | `adapter/studybuilder.js` | Turns a study that study.builder built (as `StudyBuilder.openStudy` opens it) into a study object. Pure: no DOM, no network. |
 | `vendor/datasim/0.1.0/` | datasim 0.1.0's prebuilt study and license, copied unchanged (see `SOURCE.md` there). |
 | `vendor/rainbow-hex/`, `vendor/fonts/` | The landing page's look: rainbow-hex 1.1 and three font files, copied unchanged (see `SOURCE.md` in each). |
@@ -46,7 +48,7 @@ It draws a zoomable atlas with heat layers and a city built on Classic. The site
 | `index.html` | The landing page: the six views' previews and the portfolio atlas's, linking to the demo and the portfolio page. |
 | `share.png` | The site's link-share picture (1200 x 630), named in each page's `og:image` tag. |
 | `tools/share-image.js` | Remakes `share.png` from the portfolio page in headless Chromium; its first lines say how. |
-| `test/` | Tests, and two tiny hand-written studies used by them (`test/fixtures/tiny-study.js`, and `test/fixtures/tiny-built-study.js` in study.builder's shape). |
+| `test/` | Tests, two tiny hand-written studies used by them (`test/fixtures/tiny-study.js`, and `test/fixtures/tiny-built-study.js` in study.builder's shape), and a tiny simulated one kept as a folder (`test/fixtures/tiny-portfolio-study/`; its `make.R` says how it was made). |
 | `.github/workflows/` | CI (`check.yaml`, job `views-check`: the tests on Node 22) and the Pages deploy (`pages.yaml`). |
 | `hosts.md` | Every outside host the repository or its CI touches, and why. |
 | `PROVENANCE.md` | Where the classic city, the under-the-city view, the subway map, the flow chart, the factory, the Christmas tree, the vendored datasim study, the landing page's look and the table names come from. |
@@ -98,7 +100,8 @@ A host page can offer every view without copying any view code into its own.
 
 - Copy `core/`, `views/`, `adapter/`, `LICENSE`, `NOTICE` and `PROVENANCE.md` unchanged.
 - Import `views/index.js`, and an adapter for the study's source: `adapter/datasim.js` for a datasim
-  file, `adapter/studybuilder.js` for a study that study.builder built.
+  file, `adapter/portfolio.js` for a study.portfolio folder, `adapter/studybuilder.js` for a study
+  that study.builder built.
 - Link each stylesheet in `listViews()[i].stylesheets` as a same-origin `<link rel="stylesheet">`, so a `style-src 'self'` policy is enough.
 - Call `mountView(el, study, { view: '<id>' })`. Any other option goes to the view unchanged.
 - The host owns the clock: call `handle.setDay(day)` as the day changes.
@@ -135,13 +138,15 @@ the view's own `TypeError`.
 
 ## Adapters
 
-An adapter turns one source's study into the study object the views draw. Both are pure (no DOM,
+An adapter turns one source's study into the study object the views draw. All are pure (no DOM,
 no network, no clock), give the same output for the same input, and count what they moved or
-dropped in `meta.sourceInfo` instead of throwing.
+dropped in `meta.sourceInfo` instead of throwing. The study.portfolio adapter also refuses a file
+that is not the one its index lists.
 
 | Adapter | Source | Entry point |
 |---|---|---|
 | `adapter/datasim.js` | datasim's prebuilt study (`datasim-prebuilt/1`) | `fromDatasimPrebuilt(prebuilt, options)` |
+| `adapter/portfolio.js` | a study.portfolio folder (`study.portfolio/index/1`, provisional) | `readPortfolioStudy(index, readTable, options)` |
 | `adapter/studybuilder.js` | a study study.builder built, as `StudyBuilder.openStudy` opens it | `fromStudyBuilder(opened, options)` |
 
 ### The datasim adapter
@@ -174,7 +179,68 @@ study.meta.sourceInfo;                         // what was trimmed, dropped or r
   datasim prebuilt study with usable start and as-of dates.
 - The palette and the classic city also accept datasim's `Raw_` table names and event types (`entry`, `query`, `datachg`, `ae`, ...).
 
-The comments in `adapter/datasim.js` give every rule.
+The comments in `core/datasim.js` give every rule.
+
+### The study.portfolio adapter
+
+`adapter/portfolio.js` reads a study that study.portfolio wrote as a folder: an `index.json` and one
+CSV file per table. It fetches nothing; `readTable(path, { bytes })` gives it each file's text.
+`bytes` is the size the index gives, and the host should stop reading past it, as here:
+
+```js
+import { readPortfolioStudy } from './adapter/portfolio.js';
+
+const get = async (path) => {
+  const res = await fetch(folder + path);        // folder: the study's address, ending in /
+  if (!res.ok) throw new Error(`${path}: the server answered ${res.status}`);
+  return res;
+};
+const index = await (await get('index.json')).json();
+const study = await readPortfolioStudy(index, async (path, { bytes }) => {
+  const body = (await get(path)).body.getReader();
+  const utf8 = new TextDecoder('utf-8', { ignoreBOM: true });   // true keeps a byte order mark in the text
+  let text = '';
+  let size = 0;
+  for (let part = await body.read(); !part.done; part = await body.read()) {
+    size += part.value.length;
+    if (size > bytes) {
+      await body.cancel();
+      throw new Error(`${path} is larger than the index says`);
+    }
+    text += utf8.decode(part.value, { stream: true });          // a character may be split between parts
+  }
+  return text + utf8.decode();
+});
+```
+
+- `options.date` picks a snapshot (default: the last); `options.title` sets the title.
+- It asks only for the tables in the snapshot's `1_raw` folder, all at once. They must be sim.data's,
+  with its columns `event_id` and `entered_dt`. A snapshot with no `1_raw` folder is refused: the
+  later layers do not say when a site opened, when a person was screened or when a row was entered.
+- Before it asks for any, it refuses a snapshot with more than 500 raw tables, one over 64 MiB, with
+  more than 1,000 columns or with more than 5,000,000 values (rows times columns), or more than 128 MiB,
+  750,000 rows or 10,000,000 values in all. It also refuses one that lists `1_raw` twice or a table
+  without those two columns. How many to fetch at a time is the host's to say, in `readTable`.
+- A file with an event id of more than 16 parts (`a/b` has two) is refused, since a very deep one would
+  take minutes to place.
+- How much memory a study takes goes by its rows and values as well as its bytes. In Node, a study of
+  1,000 people over two years (372,000 rows, 3.5 million values) takes about 1 GB at its peak. The most
+  we could make one inside all the limits take is about 3.4 GB, and the slowest took 83 seconds on a
+  busy laptop.
+- A table id starts with a letter and holds letters, digits and `_`, 64 at most. study.viz's reader
+  also takes a dash or a leading digit.
+- `study_id`, `name` and `source.note` may be missing from the index. Of the snapshots it does not
+  read, only the dates are checked.
+- Each file's size, sha256, columns and rows are checked against the index. A file that differs,
+  or an index in another format, is refused in a sentence that says which and why.
+- The folder has no event log, so events are read back from the rows: the type and parent from
+  `event_id`, the day from the row's own date. What had not been entered by the snapshot's date is
+  not in the study, so a person whose death is not entered yet is still on study.
+- Everything else is as in the datasim adapter. Cells are text, and an arm is passed on as written:
+  `Blinded` while the study's treatment codes are held.
+- The index holds no seed, so `meta.seed` is 0.
+
+The comments in `adapter/portfolio.js` give every rule.
 
 ### The study.builder adapter
 
@@ -556,7 +622,8 @@ views' layout, rows by day, scene, paths, hit test, cards and mount contract, th
 node mapping, visit columns, rows by day, scene, routes, cards and mount contract, using a tiny stand-in document and a
 recording canvas instead of a browser. The datasim tests run the adapter, the replay and the follow
 panel on the vendored study (read from disk) and check the vendored files against their sha256
-values. The study.builder tests run that adapter on a small made-up study in study.builder's shape,
+values. The study.portfolio tests read the tiny folder, compare it with what sim.data's event log of the
+same run gives, draw it in all six views and check every refusal. The study.builder tests run that adapter on a small made-up study in study.builder's shape,
 mount all six views on it across every day, and check `handle.select` in each view. The demo's data
 choice runs on the stand-in document with a stub fetch. Source checks hold
 core, the views, the adapter, the demo, the pages and the workflow files to the rules below.
